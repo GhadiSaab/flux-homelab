@@ -37,4 +37,6 @@ data:
           httpHostHeader: paperclip.gsaab.dev
       - hostname: healthlog.gsaab.dev
         service: http://healthlog.healthlog.svc.cluster.local:3000
+      - hostname: swarm.gsaab.dev
+        service: http://192.168.1.89:7433
       - service: http_status:404
