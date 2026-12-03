@@ -15,39 +15,32 @@ spec:
         name: itzg
         namespace: minecraft
   values:
-    # Paused: retain the world PVC while stopping the server.
-    replicaCount: 0
     image:
-      tag: java21
+      # latest = newest Java, needed by current Minecraft releases.
+      tag: latest
     minecraftServer:
       eula: 'TRUE'
-      type: NEOFORGE
-      version: '1.21.8'
-      motd: 'Homelab Lucky Block'
-      # Fresh world; the old Better MC world stays on the PVC under /data/bmc.
-      worldSaveName: luckyblock
+      type: VANILLA
+      version: LATEST
+      motd: Homelab Survival
+      # Fresh vanilla world; older worlds (bmc, luckyblock) stay on the PVC.
+      worldSaveName: survival
       overrideServerProperties: true
       gameMode: survival
-      difficulty: easy
-      maxPlayers: 10
+      difficulty: normal
+      pvp: true
+      maxPlayers: 20
       onlineMode: true
-      memory: 3G
-      serviceType: ClusterIP
+      memory: 2G
+      serviceType: LoadBalancer
       servicePort: 25565
-    extraEnv:
-      # Wipe the leftover Better MC (Fabric) mods before installing ours.
-      REMOVE_OLD_MODS: 'TRUE'
-      # Lucky Block (CurseForge 576825, file 7380115) + its required Kotlin for Forge.
-      # Clients need the same two mods on NeoForge 1.21.8.
-      MODS: >-
-        https://edge.forgecdn.net/files/7380/115/lucky-block-neoforge-1.21.6-13.0.jar,
-        https://cdn.modrinth.com/data/ordsPcFz/versions/uhJhCT7X/kotlinforforge-5.12.0-all.jar
+      externalTrafficPolicy: Local
     resources:
       requests:
         memory: 1Gi
         cpu: 500m
       limits:
-        memory: 4Gi
+        memory: 3Gi
     persistence:
       dataDir:
         enabled: true
