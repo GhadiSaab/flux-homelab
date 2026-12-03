@@ -20,8 +20,7 @@ spec:
       tag: latest
     minecraftServer:
       eula: 'TRUE'
-      # Paper + ViaVersion/ViaBackwards: lets older and newer Java clients join.
-      type: PAPER
+      type: VANILLA
       version: LATEST
       motd: Homelab Survival
       # Fresh vanilla world; older worlds (bmc, luckyblock) stay on the PVC.
@@ -36,12 +35,6 @@ spec:
       serviceType: LoadBalancer
       servicePort: 25565
       externalTrafficPolicy: Local
-    extraEnv:
-      MODRINTH_PROJECTS: >-
-        viaversion,
-        viabackwards
-      # Via publishes its newest-MC builds as beta on Modrinth.
-      MODRINTH_ALLOWED_VERSION_TYPE: beta
     resources:
       requests:
         memory: 1Gi
