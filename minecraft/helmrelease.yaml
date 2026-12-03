@@ -23,8 +23,8 @@ spec:
       type: VANILLA
       version: LATEST
       motd: Homelab Survival
-      # Fresh vanilla world; older worlds (bmc, luckyblock) stay on the PVC.
-      worldSaveName: survival
+      # Fresh vanilla world; older worlds (bmc, luckyblock, survival - broken by a Paper migration) stay on the PVC.
+      worldSaveName: survival2
       overrideServerProperties: true
       gameMode: survival
       difficulty: normal
