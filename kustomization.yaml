@@ -18,7 +18,6 @@ resources:
   - mcp-github
   - mcp-kubernetes
   - freellmapi
-  - minecraft
   - learnharness
   - omni-agent
   - portfolio
