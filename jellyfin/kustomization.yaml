@@ -5,3 +5,4 @@ resources:
   - pvc.yaml
   - ocirepo.yaml
   - helmrelease.yaml
+  - intel-gpu-plugin.yaml

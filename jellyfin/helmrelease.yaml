@@ -28,6 +28,8 @@ spec:
               PGID: "1000"
               TZ: Etc/UTC
             resources:
+              limits:
+                gpu.intel.com/i915: 1
               requests:
                 cpu: 100m
                 memory: 512Mi
@@ -80,8 +82,3 @@ spec:
         hostPath: /home/ghadi/jellyfin-media
         globalMounts:
           - path: /media
-      dri:
-        type: hostPath
-        hostPath: /dev/dri
-        globalMounts:
-          - path: /dev/dri
