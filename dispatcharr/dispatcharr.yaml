@@ -1,0 +1,87 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dispatcharr
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dispatcharr-data
+  namespace: dispatcharr
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 3Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispatcharr
+  namespace: dispatcharr
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dispatcharr
+  template:
+    metadata:
+      labels:
+        app: dispatcharr
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: dispatcharr
+          image: ghcr.io/dispatcharr/dispatcharr:0.34.1
+          env:
+            - {name: DISPATCHARR_ENV, value: aio}
+            - {name: REDIS_HOST, value: localhost}
+            - {name: CELERY_BROKER_URL, value: "redis://localhost:6379/0"}
+            - {name: DISPATCHARR_LOG_LEVEL, value: info}
+            - {name: DISPATCHARR_TRUSTED_PROXIES, value: "none"}
+            - {name: UWSGI_WORKERS, value: "2"}
+            - {name: CELERY_MAX_WORKERS, value: "2"}
+            - {name: CELERY_MIN_WORKERS, value: "1"}
+          ports:
+            - name: http
+              containerPort: 9191
+              hostPort: 9191
+              hostIP: 192.168.1.92
+          resources:
+            requests:
+              cpu: 150m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 1500Mi
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: dispatcharr-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dispatcharr
+  namespace: dispatcharr
+spec:
+  selector:
+    app: dispatcharr
+  ports:
+    - name: http
+      port: 9191
+      targetPort: http
