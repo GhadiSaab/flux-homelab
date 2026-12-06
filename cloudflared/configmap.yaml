@@ -39,4 +39,7 @@ data:
         service: http://healthlog.healthlog.svc.cluster.local:3000
       - hostname: swarm.gsaab.dev
         service: http://192.168.1.89:7433
+      - hostname: ha.gsaab.dev
+        path: '^/(auth/(authorize|token|providers|login_flow)(/.*)?|api/google_assistant|((frontend_latest|frontend_es5|static|locales)/.*)|manifest\.json|service_worker\.js)$'
+        service: http://homeassistant.homeassistant.svc.cluster.local:8123
       - service: http_status:404
