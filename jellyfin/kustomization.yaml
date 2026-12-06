@@ -6,3 +6,9 @@ resources:
   - ocirepo.yaml
   - helmrelease.yaml
   - intel-gpu-plugin.yaml
+  - subtitle-ocr-cronjob.yaml
+configMapGenerator:
+  - name: jellyfin-subtitle-ocr
+    namespace: jellyfin
+    files:
+      - subtitle-ocr.py

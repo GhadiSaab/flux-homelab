@@ -1,0 +1,76 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jellyfin-subtitle-ocr
+  namespace: jellyfin
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 180
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 1200
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: subtitle-ocr
+              image: docker.io/ratoaq2/pgsrip:0.3.1@sha256:4e7b081838b26505a0cd1ed1a45f980b22cebc3cd647efee244056232943a368
+              command: [python, /opt/subtitles/subtitle-ocr.py]
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: OMP_THREAD_LIMIT
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 150Mi
+                limits:
+                  cpu: "1"
+                  memory: 900Mi
+              volumeMounts:
+                - {name: script, mountPath: /opt/subtitles, readOnly: true}
+                - {name: temporary, mountPath: /tmp}
+                - {name: movies, mountPath: /library/movies}
+                - {name: shows, mountPath: /library/tvshows}
+                - {name: temporary-movies, mountPath: /library/requests/movies}
+                - {name: temporary-shows, mountPath: /library/requests/shows}
+          volumes:
+            - name: script
+              configMap:
+                name: jellyfin-subtitle-ocr
+            - name: temporary
+              emptyDir:
+                sizeLimit: 750Mi
+            - name: movies
+              hostPath:
+                path: /home/ghadi/jellyfin-media/movies
+                type: Directory
+            - name: shows
+              hostPath:
+                path: /home/ghadi/jellyfin-media/tvshows
+                type: Directory
+            - name: temporary-movies
+              hostPath:
+                path: /home/ghadi/jellyfin-media/requests/movies
+                type: Directory
+            - name: temporary-shows
+              hostPath:
+                path: /home/ghadi/jellyfin-media/requests/shows
+                type: Directory
