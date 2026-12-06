@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -58,7 +59,7 @@ def convert(video, track, language, forced):
         run('ffmpeg', '-v', 'error', '-nostdin', '-i', str(video),
             '-map', f'0:{track["index"]}', '-c:s', 'copy', '-f', 'sup', str(track_file), timeout=120)
         run('pgsrip', '--engine', 'tesseract', '--no-tesseract-download',
-            '-w', '2', str(track_file), timeout=240)
+            '-w', '2', str(track_file), timeout=720)
         text_files = list(Path(tmp).glob('*.srt'))
         if len(text_files) != 1 or not CUE.search(text_files[0].read_text(encoding='utf-8-sig')):
             raise ValueError('OCR did not generate a usable SRT')
@@ -123,7 +124,16 @@ def scan(roots):
     print(f'Checked all libraries. OCR attempts: {attempted}, errors: {failures}.', flush=True)
     return failures
 
+def prepare_ocr_models():
+    source = Path(os.environ['TESSDATA_PREFIX'])
+    destination = Path('/tmp/subtitle-ocr-tessdata')
+    destination.mkdir(exist_ok=True)
+    for model in ('eng.traineddata', 'fra.traineddata'):
+        shutil.copyfile(source / model, destination / model)
+    os.environ['TESSDATA_PREFIX'] = str(destination)
+
 def main():
+    prepare_ocr_models()
     parser = argparse.ArgumentParser()
     parser.add_argument('--test-video', type=Path)
     args = parser.parse_args()
