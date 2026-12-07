@@ -12,13 +12,6 @@ data:
     ingress:
       - hostname: immich.gsaab.dev
         service: http://immich-server.immich.svc.cluster.local:2283
-      - hostname: openwebui.gsaab.dev
-        service: http://open-webui.open-webui.svc.cluster.local:80
-      - hostname: searxng.gsaab.dev
-        service: http://searxng.searxng.svc.cluster.local:8080
-      - hostname: omni-agent.gsaab.dev
-        path: ^/(webhook|healthz)$
-        service: http://omni-agent.omni-agent.svc.cluster.local:8080
       - hostname: opencode.gsaab.dev
         service: http://192.168.1.89:3040
       - hostname: freellmapi.gsaab.dev
@@ -31,10 +24,6 @@ data:
         service: http://192.168.1.89:8765
       - hostname: gsaab.dev
         service: http://portfolio.portfolio.svc.cluster.local:80
-      - hostname: paperclip.gsaab.dev
-        service: http://192.168.1.89:8088
-        originRequest:
-          httpHostHeader: paperclip.gsaab.dev
       - hostname: healthlog.gsaab.dev
         service: http://healthlog.healthlog.svc.cluster.local:3000
       - hostname: swarm.gsaab.dev

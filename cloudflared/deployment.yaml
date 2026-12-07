@@ -11,7 +11,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/cloudflared-config: "0d6b2fb4a539862fd05bb3256e179e57aec368ced5bcc07ff7a56a573b9c1a3c"
+        checksum/cloudflared-config: "5b3e4f2ab26479a0b5af0d04d11caa467f4ae054451db6a44b9a975d1fc01ab3"
       labels:
         app.kubernetes.io/name: cloudflared
     spec:
