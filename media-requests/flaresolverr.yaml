@@ -29,8 +29,9 @@ spec:
               cpu: 250m
               memory: 512Mi
             limits:
-              cpu: "1"
-              memory: 1Gi
+              # Chromium solving Cloudflare challenges was OOM-killed at 1Gi.
+              cpu: "2"
+              memory: 2Gi
 ---
 apiVersion: v1
 kind: Service
