@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: maintainerr
+  namespace: media-requests
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: maintainerr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: maintainerr
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: maintainerr
+          image: ghcr.io/maintainerr/maintainerr:latest@sha256:124b53cfec9c17dae03a69243b0a2e7b6de740150112b5210b784ce8fa0a2852
+          env:
+            - {name: TZ, value: Europe/Paris}
+          ports:
+            - name: http
+              containerPort: 6246
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 30m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /opt/data
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: maintainerr
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: maintainerr
+  namespace: media-requests
+spec:
+  selector:
+    app.kubernetes.io/name: maintainerr
+  ports:
+    - name: http
+      port: 6246
+      targetPort: http
+      protocol: TCP

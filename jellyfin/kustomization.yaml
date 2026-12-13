@@ -5,6 +5,7 @@ resources:
   - pvc.yaml
   - ocirepo.yaml
   - helmrelease.yaml
+  - lan-service.yaml
   - intel-gpu-plugin.yaml
   - subtitle-ocr-cronjob.yaml
 configMapGenerator:

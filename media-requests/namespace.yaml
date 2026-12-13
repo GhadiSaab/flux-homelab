@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: media-requests
+  annotations:
+    # Never let a git mistake delete the namespace (and every PVC in it).
+    kustomize.toolkit.fluxcd.io/prune: disabled

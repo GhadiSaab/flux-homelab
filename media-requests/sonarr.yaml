@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sonarr
+  namespace: media-requests
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sonarr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sonarr
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: sonarr
+          image: lscr.io/linuxserver/sonarr:latest@sha256:8f4571cb63ab8f187723a0aa23c9346f5d12b85352e864267e1885ccbafca535
+          env:
+            - {name: TZ, value: Europe/Paris}
+            - {name: PUID, value: "1000"}
+            - {name: PGID, value: "1000"}
+          ports:
+            - name: http
+              containerPort: 8989
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 30m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: requests
+              mountPath: /requests
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: sonarr
+        - name: requests
+          hostPath:
+            path: /home/ghadi/jellyfin-media/requests
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sonarr
+  namespace: media-requests
+spec:
+  selector:
+    app.kubernetes.io/name: sonarr
+  ports:
+    - name: http
+      port: 8989
+      targetPort: http
+      protocol: TCP
+---
+# LAN/tailnet access without going through Traefik.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sonarr-nodeport
+  namespace: media-requests
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: sonarr
+  ports:
+    - port: 8989
+      targetPort: 8989
+      nodePort: 30898
+      protocol: TCP

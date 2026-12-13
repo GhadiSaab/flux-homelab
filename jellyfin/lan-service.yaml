@@ -1,0 +1,19 @@
+# Direct LAN access to Jellyfin on 192.168.1.89:8096 (TVs, Chromecast) without
+# Traefik or the Cloudflare tunnel in the path.
+apiVersion: v1
+kind: Service
+metadata:
+  name: jellyfin-lan
+  namespace: jellyfin
+spec:
+  type: ClusterIP
+  externalIPs:
+    - 192.168.1.89
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/instance: jellyfin
+    app.kubernetes.io/name: jellyfin
+  ports:
+    - port: 8096
+      targetPort: 8096
+      protocol: TCP

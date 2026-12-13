@@ -1,0 +1,41 @@
+# LAN-only hostnames (resolved by AdGuard / hosts entries to 192.168.1.89).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: media-requests
+  namespace: media-requests
+  labels:
+    app.kubernetes.io/part-of: media-requests
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: seerr.gsaab.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: seerr
+                port:
+                  number: 5055
+    - host: radarr.gsaab.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: radarr
+                port:
+                  number: 7878
+    - host: sonarr.gsaab.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sonarr
+                port:
+                  number: 8989

@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seerr
+  namespace: media-requests
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seerr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seerr
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: seerr
+          image: ghcr.io/seerr-team/seerr:latest@sha256:aadee014b40e28cf9aa4928bc9d1183a6eb08f8c44d543cddc9efdcb16549be2
+          env:
+            - {name: TZ, value: Europe/Paris}
+          ports:
+            - name: http
+              containerPort: 5055
+              protocol: TCP
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 30m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: seerr
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seerr
+  namespace: media-requests
+spec:
+  selector:
+    app.kubernetes.io/name: seerr
+  ports:
+    - name: http
+      port: 5055
+      targetPort: http
+      protocol: TCP
+---
+# LAN/tailnet access without going through Traefik.
+apiVersion: v1
+kind: Service
+metadata:
+  name: seerr-nodeport
+  namespace: media-requests
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: seerr
+  ports:
+    - port: 5055
+      targetPort: 5055
+      nodePort: 30505
+      protocol: TCP
