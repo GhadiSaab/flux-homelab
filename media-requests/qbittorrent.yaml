@@ -30,15 +30,16 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
-            # BitTorrent listen port. Exposed on the node so peers can connect in;
+            # BitTorrent listen port (Freebox forwards WAN 42881 tcp+udp here; Free only
+            # allows 32768-49151). Exposed on the node so peers can connect in;
             # must match qBittorrent's "listen_port" setting.
             - name: bt-tcp
-              containerPort: 6881
-              hostPort: 6881
+              containerPort: 42881
+              hostPort: 42881
               protocol: TCP
             - name: bt-udp
-              containerPort: 6881
-              hostPort: 6881
+              containerPort: 42881
+              hostPort: 42881
               protocol: UDP
           readinessProbe:
             tcpSocket:
