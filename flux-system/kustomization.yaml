@@ -9,25 +9,26 @@ patches:
     kind: Deployment
     namespace: flux-system
     name: "(source-controller|kustomize-controller|helm-controller|notification-controller)"
-  patch: |
-    apiVersion: apps/v1
-    kind: Deployment
-    metadata:
-      name: not-used
-    spec:
-      revisionHistoryLimit: 2
-      template:
-        spec:
-          containers:
-          - name: manager
-            env:
-            - name: GOMEMLIMIT
-              value: "64MiB"
-            - name: GOGC
-              value: "50"
-            resources:
-              requests:
-                cpu: 10m
-                memory: 32Mi
-              limits:
-                memory: 256Mi
+  patch: |-
+    - op: add
+      path: /spec/revisionHistoryLimit
+      value: 2
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: GOMEMLIMIT
+        value: "64MiB"
+    - op: add
+      path: /spec/template/spec/containers/0/env/-
+      value:
+        name: GOGC
+        value: "50"
+    - op: replace
+      path: /spec/template/spec/containers/0/resources
+      value:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 1000m
+          memory: 256Mi
