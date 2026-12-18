@@ -108,8 +108,8 @@ spec:
           memory: 64Mi
     grafana:
       revisionHistoryLimit: 2
-      goMemLimit: "180MiB"
       env:
+        GOMEMLIMIT: "180MiB"
         GOGC: "50"
       resources:
         requests:
