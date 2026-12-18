@@ -1,0 +1,209 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: victoria-metrics
+  namespace: monitoring-ns
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: victoria-metrics
+rules:
+  - apiGroups: [""]
+    resources: ["nodes", "nodes/metrics", "nodes/proxy", "services", "endpoints", "pods"]
+    verbs: ["get", "list", "watch"]
+  - nonResourceURLs: ["/metrics", "/metrics/cadvisor"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: victoria-metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: victoria-metrics
+subjects:
+  - kind: ServiceAccount
+    name: victoria-metrics
+    namespace: monitoring-ns
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: victoria-metrics-scrape
+  namespace: monitoring-ns
+data:
+  scrape.yaml: |
+    global:
+      scrape_interval: 60s
+      scrape_timeout: 15s
+
+    scrape_configs:
+      - job_name: victoria-metrics
+        static_configs:
+          - targets: ["127.0.0.1:8428"]
+
+      - job_name: vmalert
+        static_configs:
+          - targets: ["vmalert.monitoring-ns.svc.cluster.local:8880"]
+
+      - job_name: alertmanager
+        static_configs:
+          - targets: ["alertmanager.monitoring-ns.svc.cluster.local:9093"]
+
+      - job_name: node-exporter
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__address__]
+            regex: "([^:]+)(?::\\d+)?"
+            replacement: "$1:9100"
+            target_label: __address__
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+
+      - job_name: kube-state-metrics
+        static_configs:
+          - targets: ["kube-state-metrics.monitoring-ns.svc.cluster.local:8080"]
+
+      - job_name: kubelet
+        scheme: https
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+        metric_relabel_configs:
+          - action: drop
+            source_labels: [__name__]
+            regex: "(apiserver_.*|etcd_.*|scheduler_.*|workqueue_.*|rest_client_.*|prober_probe_duration_seconds_bucket|kubelet_runtime_operations_duration_seconds_bucket|storage_operation_duration_seconds_bucket|go_.*)"
+
+      - job_name: kubelet-cadvisor
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+          insecure_skip_verify: true
+        bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        kubernetes_sd_configs:
+          - role: node
+        relabel_configs:
+          - source_labels: [__meta_kubernetes_node_name]
+            target_label: node
+        metric_relabel_configs:
+          - action: drop
+            source_labels: [__name__]
+            regex: "container_(cpu_(cfs_throttled_seconds_total|load_average_10s|system_seconds_total|user_seconds_total)|fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)|memory_mapped_file|file_descriptors|tasks_state|threads_max|sockets|ulimits_soft|blkio_.*|spec_.*)"
+          - action: drop
+            source_labels: [__name__, scope]
+            regex: "container_memory_failures_total;hierarchy"
+          - action: drop
+            source_labels: [id, pod]
+            regex: ".+;"
+
+      - job_name: loki
+        static_configs:
+          - targets: ["loki.loki.svc.cluster.local:3100"]
+
+      - job_name: immich-server
+        static_configs:
+          - targets:
+              - "immich-server.immich.svc.cluster.local:8081"
+              - "immich-server.immich.svc.cluster.local:8082"
+
+      - job_name: immich-database
+        static_configs:
+          - targets: ["immich-database-rw.immich.svc.cluster.local:9187"]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: victoria-metrics
+  namespace: monitoring-ns
+spec:
+  serviceName: victoria-metrics
+  replicas: 1
+  selector:
+    matchLabels:
+      app: victoria-metrics
+  template:
+    metadata:
+      labels:
+        app: victoria-metrics
+    spec:
+      serviceAccountName: victoria-metrics
+      containers:
+        - name: victoria-metrics
+          image: victoriametrics/victoria-metrics:v1.158.0
+          args:
+            - -storageDataPath=/storage
+            - -retentionPeriod=14d
+            - -promscrape.config=/etc/vm/scrape.yaml
+            - -promscrape.configCheckInterval=60s
+            - -memory.allowedPercent=40
+            - -search.maxUniqueTimeseries=100000
+          env:
+            - name: GOMEMLIMIT
+              value: "140MiB"
+            - name: GOGC
+              value: "50"
+          ports:
+            - name: http
+              containerPort: 8428
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: storage
+              mountPath: /storage
+            - name: config
+              mountPath: /etc/vm
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: victoria-metrics-scrape
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: local-path
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-metrics
+  namespace: monitoring-ns
+spec:
+  type: NodePort
+  selector:
+    app: victoria-metrics
+  ports:
+    - name: http
+      port: 8428
+      targetPort: http
+      nodePort: 32090

@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-cluster
+  namespace: monitoring-ns
+data:
+  homelab-cluster.json: |
+    {
+      "title": "Homelab Cluster Overview (VictoriaMetrics)",
+      "uid": "homelab-vm-overview",
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "refresh": "1m",
+      "time": { "from": "now-6h", "to": "now" },
+      "panels": [
+        {
+          "id": 1, "title": "Node Memory Used %", "type": "gauge",
+          "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 0.75 }, { "color": "red", "value": 0.9 } ] } } },
+          "targets": [ { "expr": "1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)", "refId": "A" } ]
+        },
+        {
+          "id": 2, "title": "Available RAM", "type": "stat",
+          "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "bytes", "thresholds": { "mode": "absolute", "steps": [ { "color": "red", "value": null }, { "color": "orange", "value": 2147483648 }, { "color": "green", "value": 4294967296 } ] } } },
+          "targets": [ { "expr": "node_memory_MemAvailable_bytes", "refId": "A" } ]
+        },
+        {
+          "id": 3, "title": "Node CPU Used %", "type": "gauge",
+          "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+          "targets": [ { "expr": "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))", "refId": "A" } ]
+        },
+        {
+          "id": 4, "title": "Root Disk Used %", "type": "gauge",
+          "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1, "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "orange", "value": 0.75 }, { "color": "red", "value": 0.9 } ] } } },
+          "targets": [ { "expr": "1 - (node_filesystem_avail_bytes{mountpoint=\"/\",fstype!=\"tmpfs\"} / node_filesystem_size_bytes{mountpoint=\"/\",fstype!=\"tmpfs\"})", "refId": "A" } ]
+        },
+        {
+          "id": 5, "title": "Top 12 Pods by Memory (Working Set)", "type": "timeseries",
+          "gridPos": { "h": 9, "w": 12, "x": 0, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [ { "expr": "topk(12, sum by (namespace, pod) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}))", "legendFormat": "{{namespace}}/{{pod}}", "refId": "A" } ]
+        },
+        {
+          "id": 6, "title": "Memory by Namespace", "type": "timeseries",
+          "gridPos": { "h": 9, "w": 12, "x": 12, "y": 5 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [ { "expr": "sort_desc(sum by (namespace) (container_memory_working_set_bytes{container!=\"\",container!=\"POD\"}))", "legendFormat": "{{namespace}}", "refId": "A" } ]
+        },
+        {
+          "id": 7, "title": "Node Memory & Swap Over Time", "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "fieldConfig": { "defaults": { "unit": "bytes" } },
+          "targets": [
+            { "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes", "legendFormat": "Used RAM", "refId": "A" },
+            { "expr": "node_memory_MemAvailable_bytes", "legendFormat": "Available RAM", "refId": "B" },
+            { "expr": "node_memory_SwapTotal_bytes - node_memory_SwapFree_bytes", "legendFormat": "Swap Used", "refId": "C" }
+          ]
+        },
+        {
+          "id": 8, "title": "Scrape Targets Up & Loki Log Ingest", "type": "timeseries",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [
+            { "expr": "sum by (job) (up)", "legendFormat": "up: {{job}}", "refId": "A" },
+            { "expr": "sum(rate(loki_distributor_lines_received_total[5m]))", "legendFormat": "Loki lines/s", "refId": "B" }
+          ]
+        }
+      ]
+    }

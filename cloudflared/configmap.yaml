@@ -17,7 +17,7 @@ data:
       - hostname: freellmapi.gsaab.dev
         service: http://freellmapi.freellmapi.svc.cluster.local:3001
       - hostname: grafana.gsaab.dev
-        service: http://kube-prometheus-stack-grafana.monitoring-ns.svc.cluster.local:80
+        service: http://grafana.monitoring-ns.svc.cluster.local:80
       - hostname: jellyfin.gsaab.dev
         service: http://jellyfin.jellyfin.svc.cluster.local:8096
       - hostname: mcp.gsaab.dev
