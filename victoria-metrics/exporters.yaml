@@ -131,7 +131,7 @@ spec:
               containerPort: 8080
           readinessProbe:
             httpGet:
-              path: /readyz
+              path: /livez
               port: http-metrics
             periodSeconds: 10
           resources:
