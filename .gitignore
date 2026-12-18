@@ -2,3 +2,8 @@ sealed-secrets-master-key-backup.yaml
 minecraft/world/
 __pycache__/
 *.pyc
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
