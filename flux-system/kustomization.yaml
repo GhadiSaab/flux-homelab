@@ -16,11 +16,6 @@ patches:
     - op: add
       path: /spec/template/spec/containers/0/env/-
       value:
-        name: GOMEMLIMIT
-        value: "64MiB"
-    - op: add
-      path: /spec/template/spec/containers/0/env/-
-      value:
         name: GOGC
         value: "50"
     - op: replace
@@ -31,4 +26,4 @@ patches:
           memory: 32Mi
         limits:
           cpu: 1000m
-          memory: 256Mi
+          memory: 192Mi
