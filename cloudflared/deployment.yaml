@@ -4,7 +4,8 @@ metadata:
   name: cloudflared
   namespace: cloudflared
 spec:
-  replicas: 2
+  replicas: 1
+  revisionHistoryLimit: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: cloudflared
@@ -18,6 +19,11 @@ spec:
       containers:
         - name: cloudflared
           image: cloudflare/cloudflared:2026.7.2
+          env:
+            - name: GOMEMLIMIT
+              value: "48MiB"
+            - name: GOGC
+              value: "50"
           args:
             - tunnel
             - --config
@@ -38,7 +44,7 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              memory: 128Mi
+              memory: 96Mi
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

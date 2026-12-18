@@ -37,13 +37,13 @@ spec:
                     key: username
                     name: immich-database-app
               DB_VECTOR_EXTENSION: vectorchord
-              IMMICH_MACHINE_LEARNING_URL: '{{ printf "http://%s-machine-learning:3003"
-                .Release.Name }}'
               REDIS_HOSTNAME: '{{ printf "%s-valkey" .Release.Name }}'
     immich:
       configuration:
         server:
           externalDomain: https://immich.gsaab.dev
+        machineLearning:
+          enabled: false
       configurationKind: ConfigMap
       metrics:
         enabled: true
@@ -51,34 +51,24 @@ spec:
         library:
           existingClaim: immich-library
     machine-learning:
-      controllers:
-        main:
-          containers:
-            main:
-              env:
-                HF_XET_CACHE: /cache/huggingface-xet
-                MPLCONFIGDIR: /cache/matplotlib-config
-                TRANSFORMERS_CACHE: /cache
-              image:
-                pullPolicy: IfNotPresent
-                repository: ghcr.io/immich-app/immich-machine-learning
-      enabled: true
-      persistence:
-        cache:
-          enabled: true
-          existingClaim: immich-library
-          globalMounts:
-          - path: /cache
-            subPath: ml-cache
-          type: persistentVolumeClaim
+      enabled: false
     server:
       controllers:
         main:
           containers:
             main:
+              env:
+                NODE_OPTIONS: --max-old-space-size=384
+                MALLOC_ARENA_MAX: "2"
               image:
                 pullPolicy: IfNotPresent
                 repository: ghcr.io/immich-app/immich-server
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  memory: 768Mi
       enabled: true
       ingress:
         main:

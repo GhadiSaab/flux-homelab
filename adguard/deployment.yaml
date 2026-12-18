@@ -5,6 +5,7 @@ metadata:
   namespace: adguard
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   # RWO volume + host port 53: never run two pods at once.
   strategy:
     type: Recreate
@@ -23,6 +24,11 @@ spec:
       containers:
         - name: adguard
           image: docker.io/adguard/adguardhome:v0.107.79
+          env:
+            - name: GOMEMLIMIT
+              value: "160MiB"
+            - name: GOGC
+              value: "50"
           ports:
             - name: dns-udp
               containerPort: 53
@@ -56,10 +62,10 @@ spec:
               port: 53
           resources:
             requests:
-              cpu: 50m
-              memory: 256Mi
+              cpu: 25m
+              memory: 128Mi
             limits:
-              memory: 1Gi
+              memory: 384Mi
       volumes:
         - name: data
           persistentVolumeClaim:

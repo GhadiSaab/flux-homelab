@@ -27,12 +27,16 @@ spec:
               PUID: "1000"
               PGID: "1000"
               TZ: Etc/UTC
+              DOTNET_GCServer: "0"
+              DOTNET_GCConserveMemory: "9"
+              MALLOC_ARENA_MAX: "2"
             resources:
               limits:
                 gpu.intel.com/i915: 1
+                memory: 1536Mi
               requests:
                 cpu: 100m
-                memory: 512Mi
+                memory: 384Mi
             probes:
               # Jellyfin takes 20-60s to come up (DB migrations, library scan).
               # Without a startupProbe, liveness kills it mid-boot.

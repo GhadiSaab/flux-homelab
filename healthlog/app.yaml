@@ -5,6 +5,7 @@ metadata:
   namespace: healthlog
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -24,6 +25,10 @@ spec:
           env:
             - name: NODE_ENV
               value: production
+            - name: NODE_OPTIONS
+              value: "--max-old-space-size=256"
+            - name: MALLOC_ARENA_MAX
+              value: "2"
             - name: APP_URL
               value: https://healthlog.gsaab.dev
             - name: NEXT_PUBLIC_APP_URL
@@ -69,11 +74,11 @@ spec:
             failureThreshold: 5
           resources:
             requests:
-              cpu: 250m
-              memory: 512Mi
+              cpu: 100m
+              memory: 256Mi
             limits:
               cpu: "2"
-              memory: 1792Mi
+              memory: 640Mi
           volumeMounts:
             - name: backups
               mountPath: /var/lib/healthlog/backups

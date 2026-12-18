@@ -6,6 +6,7 @@ metadata:
   namespace: sure
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   selector:
     matchLabels:
       app: sure-redis
@@ -17,7 +18,7 @@ spec:
       containers:
         - name: redis
           image: redis:7-alpine
-          args: ["--save", "", "--appendonly", "no", "--maxmemory", "128mb"]
+          args: ["--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru"]
           ports:
             - containerPort: 6379
           readinessProbe:
@@ -26,10 +27,10 @@ spec:
             periodSeconds: 5
           resources:
             requests:
-              cpu: 20m
-              memory: 32Mi
+              cpu: 10m
+              memory: 16Mi
             limits:
-              memory: 192Mi
+              memory: 64Mi
 ---
 apiVersion: v1
 kind: Service

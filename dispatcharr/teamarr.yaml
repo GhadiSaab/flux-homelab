@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: teamarr-data
+  namespace: dispatcharr
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teamarr
+  namespace: dispatcharr
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: teamarr
+  template:
+    metadata:
+      labels:
+        app: teamarr
+    spec:
+      containers:
+        - name: teamarr
+          image: ghcr.io/pharaoh-labs/teamarr:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: Europe/Paris
+            - name: MALLOC_ARENA_MAX
+              value: "2"
+            - name: PYTHONOPTIMIZE
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 9195
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: teamarr-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: teamarr
+  namespace: dispatcharr
+spec:
+  selector:
+    app: teamarr
+  ports:
+    - name: http
+      port: 9195
+      targetPort: http

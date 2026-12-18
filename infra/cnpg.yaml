@@ -22,3 +22,15 @@ spec:
         kind: HelmRepository
         name: cnpg
         namespace: flux-system
+  values:
+    additionalEnv:
+      - name: GOMEMLIMIT
+        value: "48MiB"
+      - name: GOGC
+        value: "50"
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        memory: 128Mi

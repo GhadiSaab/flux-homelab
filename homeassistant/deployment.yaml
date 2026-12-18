@@ -5,6 +5,7 @@ metadata:
   namespace: homeassistant
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   # RWO volume + host port 8123: never run two pods at once.
   strategy:
     type: Recreate
@@ -26,6 +27,8 @@ spec:
           env:
             - name: TZ
               value: Europe/Paris
+            - name: MALLOC_ARENA_MAX
+              value: "2"
           ports:
             - name: http
               containerPort: 8123
@@ -39,10 +42,10 @@ spec:
               port: 8123
           resources:
             requests:
-              cpu: 100m
-              memory: 384Mi
+              cpu: 50m
+              memory: 256Mi
             limits:
-              memory: 1Gi
+              memory: 768Mi
       volumes:
         - name: config
           persistentVolumeClaim:

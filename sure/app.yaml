@@ -18,6 +18,7 @@ metadata:
   namespace: sure
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -72,88 +73,18 @@ spec:
               value: "sure_production"
             - name: REDIS_URL
               value: "redis://sure-redis:6379/1"
-            - name: SECRET_KEY_BASE
-              valueFrom:
-                secretKeyRef:
-                  name: sure-secrets
-                  key: SECRET_KEY_BASE
-            - name: POSTGRES_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: sure-secrets
-                  key: POSTGRES_PASSWORD
-            - name: ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: sure-secrets
-                  key: ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY
-            - name: ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: sure-secrets
-                  key: ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY
-            - name: ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
-              valueFrom:
-                secretKeyRef:
-                  name: sure-secrets
-                  key: ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
-          resources:
-            requests:
-              cpu: 100m
-              memory: 384Mi
-            limits:
-              memory: 1Gi
-          volumeMounts:
-            - name: storage
-              mountPath: /rails/storage
-      volumes:
-        - name: storage
-          persistentVolumeClaim:
-            claimName: sure-storage
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: sure-worker
-  namespace: sure
-spec:
-  replicas: 1
-  strategy:
-    type: Recreate
-  selector:
-    matchLabels:
-      app: sure-worker
-  template:
-    metadata:
-      labels:
-        app: sure-worker
-    spec:
-      securityContext:
-        fsGroup: 1000
-      containers:
-        - name: worker
-          image: ghcr.io/we-promise/sure:0.7.6-hotfix.1
-          imagePullPolicy: IfNotPresent
-          command: ["bundle", "exec", "sidekiq"]
-          env:
-            - name: SELF_HOSTED
-              value: "true"
-            - name: RAILS_FORCE_SSL
-              value: "false"
-            - name: RAILS_ASSUME_SSL
-              value: "true"
-            - name: APP_DOMAIN
-              value: "finance.gsaab.dev"
-            - name: DB_HOST
-              value: "sure-postgres"
-            - name: DB_PORT
-              value: "5432"
-            - name: POSTGRES_USER
-              value: "sure_user"
-            - name: POSTGRES_DB
-              value: "sure_production"
-            - name: REDIS_URL
-              value: "redis://sure-redis:6379/1"
+            - name: LD_PRELOAD
+              value: "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2"
+            - name: MALLOC_CONF
+              value: "dirty_decay_ms:1000,narenas:2"
+            - name: MALLOC_ARENA_MAX
+              value: "2"
+            - name: RUBY_YJIT_ENABLE
+              value: "0"
+            - name: RAILS_MAX_THREADS
+              value: "2"
+            - name: WEB_CONCURRENCY
+              value: "0"
             - name: SECRET_KEY_BASE
               valueFrom:
                 secretKeyRef:
@@ -182,9 +113,104 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 256Mi
+              memory: 192Mi
             limits:
-              memory: 1Gi
+              memory: 512Mi
+          volumeMounts:
+            - name: storage
+              mountPath: /rails/storage
+      volumes:
+        - name: storage
+          persistentVolumeClaim:
+            claimName: sure-storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sure-worker
+  namespace: sure
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: sure-worker
+  template:
+    metadata:
+      labels:
+        app: sure-worker
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: worker
+          image: ghcr.io/we-promise/sure:0.7.6-hotfix.1
+          imagePullPolicy: IfNotPresent
+          command: ["bundle", "exec", "sidekiq", "-c", "2"]
+          env:
+            - name: SELF_HOSTED
+              value: "true"
+            - name: RAILS_FORCE_SSL
+              value: "false"
+            - name: RAILS_ASSUME_SSL
+              value: "true"
+            - name: APP_DOMAIN
+              value: "finance.gsaab.dev"
+            - name: DB_HOST
+              value: "sure-postgres"
+            - name: DB_PORT
+              value: "5432"
+            - name: POSTGRES_USER
+              value: "sure_user"
+            - name: POSTGRES_DB
+              value: "sure_production"
+            - name: REDIS_URL
+              value: "redis://sure-redis:6379/1"
+            - name: LD_PRELOAD
+              value: "/usr/lib/x86_64-linux-gnu/libjemalloc.so.2"
+            - name: MALLOC_CONF
+              value: "dirty_decay_ms:1000,narenas:2"
+            - name: MALLOC_ARENA_MAX
+              value: "2"
+            - name: RUBY_YJIT_ENABLE
+              value: "0"
+            - name: RAILS_MAX_THREADS
+              value: "2"
+            - name: WEB_CONCURRENCY
+              value: "0"
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: sure-secrets
+                  key: SECRET_KEY_BASE
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sure-secrets
+                  key: POSTGRES_PASSWORD
+            - name: ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sure-secrets
+                  key: ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY
+            - name: ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: sure-secrets
+                  key: ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY
+            - name: ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
+              valueFrom:
+                secretKeyRef:
+                  name: sure-secrets
+                  key: ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              memory: 512Mi
           volumeMounts:
             - name: storage
               mountPath: /rails/storage

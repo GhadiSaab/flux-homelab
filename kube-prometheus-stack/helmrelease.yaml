@@ -32,17 +32,91 @@ spec:
         kubeControllerManager: false
         kubeScheduler: false
         kubeProxy: false
+        kubeApiserverAvailability: false
+        kubeApiserverBurnrate: false
+        kubeApiserverHistogram: false
+        kubeApiserverSlos: false
+        etcd: false
       disabled:
         KubeSchedulerDown: true
         KubeControllerManagerDown: true
         KubeProxyDown: true
+        KubeAPIDown: true
     kubeScheduler:
       enabled: false
     kubeControllerManager:
       enabled: false
     kubeProxy:
       enabled: false
+    kubeApiServer:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    kubelet:
+      serviceMonitor:
+        interval: 60s
+        cAdvisorInterval: 60s
+        metricRelabelings:
+          - action: drop
+            sourceLabels: [__name__]
+            regex: "(apiserver_.*|etcd_.*|scheduler_.*|workqueue_.*|rest_client_.*|prober_probe_duration_seconds_bucket|kubelet_runtime_operations_duration_seconds_bucket|storage_operation_duration_seconds_bucket|go_.*)"
+        cAdvisorMetricRelabelings:
+          - action: drop
+            sourceLabels: [__name__]
+            regex: "container_cpu_(cfs_throttled_seconds_total|load_average_10s|system_seconds_total|user_seconds_total)"
+          - action: drop
+            sourceLabels: [__name__]
+            regex: "container_fs_(io_current|io_time_seconds_total|io_time_weighted_seconds_total|reads_merged_total|sector_reads_total|sector_writes_total|writes_merged_total)"
+          - action: drop
+            sourceLabels: [__name__]
+            regex: "container_memory_mapped_file"
+          - action: drop
+            sourceLabels: [__name__]
+            regex: "container_(file_descriptors|tasks_state|threads_max|sockets|ulimits_soft|blkio_.*)"
+          - action: drop
+            sourceLabels: [__name__, scope]
+            regex: "container_memory_failures_total;hierarchy"
+          - action: drop
+            sourceLabels: [__name__, interface]
+            regex: "container_network_.*;(cali|cilium|cni|lxc|nodelocaldns|tunl).*"
+          - action: drop
+            sourceLabels: [__name__]
+            regex: "container_spec.*"
+          - action: drop
+            sourceLabels: [id, pod]
+            regex: ".+;"
+    prometheusOperator:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 128Mi
+    kube-state-metrics:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 24Mi
+        limits:
+          memory: 96Mi
+    prometheus-node-exporter:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          memory: 64Mi
     grafana:
+      revisionHistoryLimit: 2
+      goMemLimit: "180MiB"
+      env:
+        GOGC: "50"
+      resources:
+        requests:
+          cpu: 25m
+          memory: 128Mi
+        limits:
+          memory: 320Mi
       admin:
         existingSecret: grafana-admin-secret
         passwordKey: admin-password
@@ -51,24 +125,97 @@ spec:
         nodePort: 32000
       plugins:
         - yesoreyeram-infinity-datasource
-      additionalDataSources:
-        - name: ghealth
-          uid: ghealth-infinity
-          type: yesoreyeram-infinity-datasource
-          access: proxy
-          isDefault: false
-          jsonData:
-            allowedHosts:
-              - http://ghealth-data.health.svc.cluster.local
+      sidecar:
+        datasources:
+          enabled: false
+        dashboards:
+          enabled: true
+          searchNamespace: monitoring-ns
+          resource: configmap
+          watchMethod: SLEEP
+          env:
+            SLEEP_TIME: "300"
+          resources:
+            requests:
+              cpu: 5m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      datasources:
+        datasources.yaml:
+          apiVersion: 1
+          datasources:
+            - name: Prometheus
+              type: prometheus
+              uid: prometheus
+              url: http://kube-prometheus-stack-prometheus.monitoring-ns:9090/
+              access: proxy
+              isDefault: true
+              jsonData:
+                httpMethod: POST
+                timeInterval: 60s
+            - name: Alertmanager
+              type: alertmanager
+              uid: alertmanager
+              url: http://kube-prometheus-stack-alertmanager.monitoring-ns:9093/
+              access: proxy
+              jsonData:
+                handleGrafanaManagedAlerts: false
+                implementation: prometheus
+            - name: Loki
+              type: loki
+              uid: loki
+              url: http://loki.loki.svc.cluster.local:3100
+              access: proxy
+              isDefault: false
+            - name: ghealth
+              uid: ghealth-infinity
+              type: yesoreyeram-infinity-datasource
+              access: proxy
+              isDefault: false
+              jsonData:
+                allowedHosts:
+                  - http://ghealth-data.health.svc.cluster.local
     prometheus:
       service:
         type: NodePort
         nodePort: 32090
       prometheusSpec:
         externalUrl: "http://192.168.1.89:32090"
-        # Tempo's metrics-generator pushes span metrics / service graph here.
-        enableRemoteWriteReceiver: true
+        scrapeInterval: 60s
+        evaluationInterval: 60s
+        retention: 5d
+        retentionSize: "2GB"
+        walCompression: true
+        enableRemoteWriteReceiver: false
+        resources:
+          requests:
+            cpu: 50m
+            memory: 192Mi
+          limits:
+            memory: 448Mi
+        containers:
+          - name: prometheus
+            env:
+              - name: GOMEMLIMIT
+                value: "240MiB"
+              - name: GOGC
+                value: "50"
     alertmanager:
+      alertmanagerSpec:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 24Mi
+          limits:
+            memory: 96Mi
+        containers:
+          - name: alertmanager
+            env:
+              - name: GOMEMLIMIT
+                value: "48MiB"
+              - name: GOGC
+                value: "50"
       config:
         global:
           resolve_timeout: 5m

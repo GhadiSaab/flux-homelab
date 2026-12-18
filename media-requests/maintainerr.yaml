@@ -5,6 +5,7 @@ metadata:
   namespace: media-requests
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -23,6 +24,8 @@ spec:
           image: ghcr.io/maintainerr/maintainerr:latest@sha256:124b53cfec9c17dae03a69243b0a2e7b6de740150112b5210b784ce8fa0a2852
           env:
             - {name: TZ, value: Europe/Paris}
+            - {name: NODE_OPTIONS, value: "--max-old-space-size=128"}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
           ports:
             - name: http
               containerPort: 6246
@@ -33,8 +36,10 @@ spec:
             periodSeconds: 5
           resources:
             requests:
-              cpu: 30m
-              memory: 128Mi
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
           volumeMounts:
             - name: config
               mountPath: /opt/data

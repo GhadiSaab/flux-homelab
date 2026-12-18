@@ -5,6 +5,7 @@ metadata:
   namespace: media-requests
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -23,6 +24,10 @@ spec:
             - {name: TZ, value: Europe/Paris}
             - {name: PUID, value: "1000"}
             - {name: PGID, value: "1000"}
+            - {name: DOTNET_GCServer, value: "0"}
+            - {name: DOTNET_GCConserveMemory, value: "9"}
+            - {name: DOTNET_GCHeapHardLimit, value: "0x9600000"}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
           ports:
             - name: http
               containerPort: 7878
@@ -33,8 +38,10 @@ spec:
             periodSeconds: 5
           resources:
             requests:
-              cpu: 30m
-              memory: 128Mi
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 320Mi
           volumeMounts:
             - name: config
               mountPath: /config

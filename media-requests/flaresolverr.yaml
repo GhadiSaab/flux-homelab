@@ -7,6 +7,7 @@ metadata:
     app.kubernetes.io/name: flaresolverr
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: flaresolverr
@@ -21,13 +22,14 @@ spec:
           image: ghcr.io/flaresolverr/flaresolverr:latest@sha256:c80ae007ce2ccdcd217a12426e4f039ef763ff90738c808d38810c3e59323767
           env:
             - {name: LOG_LEVEL, value: info}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
           ports:
             - containerPort: 8191
               protocol: TCP
           resources:
             requests:
-              cpu: 250m
-              memory: 512Mi
+              cpu: 50m
+              memory: 128Mi
             limits:
               # Chromium solving Cloudflare challenges was OOM-killed at 1Gi.
               cpu: "2"

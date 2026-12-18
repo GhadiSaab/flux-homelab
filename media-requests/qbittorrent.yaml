@@ -5,6 +5,7 @@ metadata:
   namespace: media-requests
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -26,6 +27,7 @@ spec:
             - {name: PUID, value: "1000"}
             - {name: PGID, value: "1000"}
             - {name: WEBUI_PORT, value: "8080"}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
           ports:
             - name: http
               containerPort: 8080
@@ -47,8 +49,10 @@ spec:
             periodSeconds: 5
           resources:
             requests:
-              cpu: 30m
-              memory: 128Mi
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 384Mi
           volumeMounts:
             - name: config
               mountPath: /config

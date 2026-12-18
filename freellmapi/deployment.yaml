@@ -5,6 +5,7 @@ metadata:
   namespace: freellmapi
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -25,6 +26,10 @@ spec:
               value: production
             - name: PORT
               value: "3001"
+            - name: NODE_OPTIONS
+              value: "--max-old-space-size=160"
+            - name: MALLOC_ARENA_MAX
+              value: "2"
             - name: ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
@@ -35,10 +40,10 @@ spec:
               mountPath: /app/server/data
           resources:
             requests:
-              cpu: 50m
-              memory: 256Mi
+              cpu: 25m
+              memory: 96Mi
             limits:
-              memory: 1Gi
+              memory: 320Mi
           readinessProbe:
             httpGet:
               path: /api/ping

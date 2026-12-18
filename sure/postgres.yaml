@@ -17,6 +17,15 @@ spec:
       containers:
         - name: postgres
           image: postgres:16-alpine
+          args:
+            - -c
+            - shared_buffers=24MB
+            - -c
+            - work_mem=2MB
+            - -c
+            - maintenance_work_mem=16MB
+            - -c
+            - max_connections=30
           ports:
             - containerPort: 5432
           env:
@@ -40,10 +49,10 @@ spec:
             periodSeconds: 5
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: 25m
+              memory: 48Mi
             limits:
-              memory: 512Mi
+              memory: 192Mi
   volumeClaimTemplates:
     - metadata:
         name: data

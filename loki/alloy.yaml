@@ -25,6 +25,8 @@ spec:
         - apiGroups: [""]
           resources: ["nodes"]
           verbs: ["get", "list", "watch"]
+    configReloader:
+      enabled: false
     alloy:
       enableReporting: false
       configMap:
@@ -32,6 +34,11 @@ spec:
         name: alloy-config
         key: config.alloy
       storagePath: /var/lib/alloy
+      extraEnv:
+        - name: GOMEMLIMIT
+          value: "96MiB"
+        - name: GOGC
+          value: "50"
       mounts:
         varlog: true
         extra:
@@ -39,10 +46,10 @@ spec:
             mountPath: /var/lib/alloy
       resources:
         requests:
-          cpu: 50m
-          memory: 128Mi
+          cpu: 25m
+          memory: 64Mi
         limits:
-          memory: 512Mi
+          memory: 192Mi
     controller:
       type: daemonset
       volumes:

@@ -21,6 +21,7 @@ metadata:
   namespace: dispatcharr
 spec:
   replicas: 1
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:
@@ -41,9 +42,11 @@ spec:
             - {name: CELERY_BROKER_URL, value: "redis://localhost:6379/0"}
             - {name: DISPATCHARR_LOG_LEVEL, value: info}
             - {name: DISPATCHARR_TRUSTED_PROXIES, value: "none"}
-            - {name: UWSGI_WORKERS, value: "2"}
-            - {name: CELERY_MAX_WORKERS, value: "2"}
+            - {name: UWSGI_WORKERS, value: "1"}
+            - {name: CELERY_MAX_WORKERS, value: "1"}
             - {name: CELERY_MIN_WORKERS, value: "1"}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
+            - {name: PYTHONOPTIMIZE, value: "1"}
           ports:
             - name: http
               containerPort: 9191
@@ -51,11 +54,11 @@ spec:
               hostIP: 192.168.1.92
           resources:
             requests:
-              cpu: 150m
-              memory: 512Mi
+              cpu: 100m
+              memory: 384Mi
             limits:
               cpu: "2"
-              memory: 1500Mi
+              memory: 1100Mi
           startupProbe:
             tcpSocket:
               port: http
