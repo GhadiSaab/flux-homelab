@@ -44,6 +44,10 @@ spec:
           externalDomain: https://immich.gsaab.dev
         machineLearning:
           enabled: false
+        storageTemplate:
+          enabled: true
+          hashVerificationEnabled: true
+          template: '{{ "{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}" }}'
       configurationKind: ConfigMap
       metrics:
         enabled: true
