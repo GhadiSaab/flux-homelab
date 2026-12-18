@@ -47,7 +47,7 @@ spec:
         storageTemplate:
           enabled: true
           hashVerificationEnabled: true
-          template: '{{ "{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}" }}'
+          template: '{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}'
       configurationKind: ConfigMap
       metrics:
         enabled: true
