@@ -1,4 +1,4 @@
-# Native OpenTofu import blocks for all 33 existing DNS records on gsaab.dev.
+# Native OpenTofu import blocks for all 27 active DNS records on gsaab.dev.
 # Keeps `tofu plan` idempotent even before remote state is enabled.
 
 import {
@@ -18,10 +18,6 @@ import {
   id = "79680151b3dec998b9e20621ec30fce7/351173cb99d7894745888a14c0b268c0"
 }
 import {
-  to = cloudflare_dns_record.tunnel["healthlog"]
-  id = "79680151b3dec998b9e20621ec30fce7/28069766537d5a04e4820af130fe1141"
-}
-import {
   to = cloudflare_dns_record.tunnel["immich"]
   id = "79680151b3dec998b9e20621ec30fce7/f0493287908dc18db29e53bbbdddccfa"
 }
@@ -34,32 +30,12 @@ import {
   id = "79680151b3dec998b9e20621ec30fce7/ae975aec3923802ad8799ab89ab5ad45"
 }
 import {
-  to = cloudflare_dns_record.tunnel["omni_agent"]
-  id = "79680151b3dec998b9e20621ec30fce7/68c3d7bf60b306e0097c55e88dd30f5b"
-}
-import {
   to = cloudflare_dns_record.tunnel["opencode"]
   id = "79680151b3dec998b9e20621ec30fce7/17811f406858b4eeb5299dc6adf6e6f8"
 }
 import {
-  to = cloudflare_dns_record.tunnel["openwebui"]
-  id = "79680151b3dec998b9e20621ec30fce7/f4dd193b8368b5b42c25f87f6e2ef0c3"
-}
-import {
-  to = cloudflare_dns_record.tunnel["paperclip"]
-  id = "79680151b3dec998b9e20621ec30fce7/657c8f313895980da75dd43f7fc3f8c2"
-}
-import {
-  to = cloudflare_dns_record.tunnel["searxng"]
-  id = "79680151b3dec998b9e20621ec30fce7/0d1b8214ccd1da56541db9aa005c9678"
-}
-import {
   to = cloudflare_dns_record.tunnel["swarm"]
   id = "79680151b3dec998b9e20621ec30fce7/b27de31b32dae2e7e24afb461c8955b4"
-}
-import {
-  to = cloudflare_dns_record.tunnel["traces"]
-  id = "79680151b3dec998b9e20621ec30fce7/c7d9b8e102fe680e21b80b936666c27b"
 }
 
 import {

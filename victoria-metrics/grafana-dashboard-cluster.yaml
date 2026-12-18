@@ -67,12 +67,12 @@ data:
           ]
         },
         {
-          "id": 8, "title": "Scrape Targets Up & Loki Log Ingest", "type": "timeseries",
+          "id": 8, "title": "Scrape Targets Up & VictoriaLogs Ingest", "type": "timeseries",
           "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
           "datasource": { "type": "prometheus", "uid": "prometheus" },
           "targets": [
             { "expr": "sum by (job) (up)", "legendFormat": "up: {{job}}", "refId": "A" },
-            { "expr": "sum(rate(loki_distributor_lines_received_total[5m]))", "legendFormat": "Loki lines/s", "refId": "B" }
+            { "expr": "sum(rate(vl_rows_ingested_total[5m]))", "legendFormat": "VictoriaLogs lines/s", "refId": "B" }
           ]
         }
       ]

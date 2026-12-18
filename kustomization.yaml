@@ -8,7 +8,7 @@ resources:
   - immich
   - infra
   - victoria-metrics
-  - loki
+  - victoria-logs
   - sealed-secrets
   - holmesgpt
   - jellyfin

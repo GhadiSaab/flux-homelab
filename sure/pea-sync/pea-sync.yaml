@@ -39,17 +39,17 @@ spec:
               env:
                 - name: BOURSO_LOGIN
                   valueFrom:
-                    secretKeyRef: { name: sure-boursorama, key: login, optional: true }
+                    secretKeyRef: {name: sure-boursorama, key: login, optional: true}
                 - name: BOURSO_PASSWORD
                   valueFrom:
-                    secretKeyRef: { name: sure-boursorama, key: password, optional: true }
+                    secretKeyRef: {name: sure-boursorama, key: password, optional: true}
               volumeMounts:
-                - { name: state, mountPath: /state }
-                - { name: work, mountPath: /work }
-                - { name: scripts, mountPath: /scripts }
+                - {name: state, mountPath: /state}
+                - {name: work, mountPath: /work}
+                - {name: scripts, mountPath: /scripts}
               resources:
-                requests: { cpu: 50m, memory: 96Mi }
-                limits: { memory: 384Mi }
+                requests: {cpu: 50m, memory: 96Mi}
+                limits: {memory: 384Mi}
           containers:
             - name: reconcile
               image: ghcr.io/we-promise/sure:0.7.6-hotfix.1
@@ -100,15 +100,15 @@ spec:
                       name: sure-secrets
                       key: ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT
               volumeMounts:
-                - { name: work, mountPath: /work }
-                - { name: scripts, mountPath: /scripts }
+                - {name: work, mountPath: /work}
+                - {name: scripts, mountPath: /scripts}
               resources:
-                requests: { cpu: 100m, memory: 256Mi }
-                limits: { memory: 768Mi }
+                requests: {cpu: 100m, memory: 256Mi}
+                limits: {memory: 768Mi}
           volumes:
             - name: state
-              persistentVolumeClaim: { claimName: sure-woob-state }
+              persistentVolumeClaim: {claimName: sure-woob-state}
             - name: work
               emptyDir: {}
             - name: scripts
-              configMap: { name: pea-sync-scripts }
+              configMap: {name: pea-sync-scripts}

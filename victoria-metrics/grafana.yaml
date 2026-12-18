@@ -24,10 +24,10 @@ data:
         jsonData:
           handleGrafanaManagedAlerts: false
           implementation: prometheus
-      - name: Loki
-        type: loki
-        uid: loki
-        url: http://loki.loki.svc.cluster.local:3100
+      - name: VictoriaLogs
+        type: victoriametrics-logs-datasource
+        uid: victorialogs
+        url: http://victoria-logs.victoria-logs.svc.cluster.local:9428
         access: proxy
         isDefault: false
       - name: ghealth
@@ -79,7 +79,7 @@ spec:
             - name: GOGC
               value: "50"
             - name: GF_INSTALL_PLUGINS
-              value: "yesoreyeram-infinity-datasource"
+              value: "yesoreyeram-infinity-datasource,victoriametrics-logs-datasource"
             - name: GF_ANALYTICS_REPORTING_ENABLED
               value: "false"
             - name: GF_ANALYTICS_CHECK_FOR_UPDATES

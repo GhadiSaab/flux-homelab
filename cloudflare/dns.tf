@@ -8,8 +8,7 @@ locals {
   secondary_ip = "88.162.235.90"
 
   # Public services routed through the cloudflared tunnel (proxied CNAMEs).
-  # Active hostnames match cloudflared/configmap.yaml; legacy entries marked below
-  # can be deleted in a follow-up commit once you're ready to prune them.
+  # Active hostnames match cloudflared/configmap.yaml.
   tunnel_cnames = {
     root       = { name = "gsaab.dev" }
     freellmapi = { name = "freellmapi.gsaab.dev" }
@@ -20,13 +19,6 @@ locals {
     mcp        = { name = "mcp.gsaab.dev" }
     opencode   = { name = "opencode.gsaab.dev" }
     swarm      = { name = "swarm.gsaab.dev", comment = "Swarm E2EE project sharing relay" }
-    # Legacy (decommissioned from cluster — safe to remove when ready)
-    healthlog  = { name = "healthlog.gsaab.dev" }
-    omni_agent = { name = "omni-agent.gsaab.dev" }
-    openwebui  = { name = "openwebui.gsaab.dev" }
-    paperclip  = { name = "paperclip.gsaab.dev" }
-    searxng    = { name = "searxng.gsaab.dev" }
-    traces     = { name = "traces.gsaab.dev", comment = "HOM-22 trace UI" }
   }
 
   # Direct A records (Tailnet-only and WAN endpoints).

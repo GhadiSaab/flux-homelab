@@ -17,29 +17,29 @@ data:
               summary: "Pod evicted: {{ $labels.namespace }}/{{ $labels.pod }}"
               description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} has been evicted."
 
-      - name: custom.loki
+      - name: custom.victoria-logs
         rules:
-          - alert: LokiTargetDown
+          - alert: VictoriaLogsTargetDown
             expr: |
-              up{job="loki"} == 0
-              or absent(up{job="loki"})
+              up{job="victoria-logs"} == 0
+              or absent(up{job="victoria-logs"})
             for: 10m
             labels:
               severity: warning
             annotations:
-              summary: "Loki target is down"
-              description: "VictoriaMetrics has not scraped Loki for 10 minutes. Check loki-0 readiness."
-          - alert: LokiNoIngest
+              summary: "VictoriaLogs target is down"
+              description: "VictoriaMetrics has not scraped VictoriaLogs for 10 minutes. Check victoria-logs-0 readiness."
+          - alert: VictoriaLogsNoIngest
             expr: |
-              (sum by (job) (rate(loki_distributor_lines_received_total[5m])) == 0)
+              (sum by (job) (rate(vl_rows_ingested_total[5m])) == 0)
               and on (job)
-              (up{job="loki"} == 1)
+              (up{job="victoria-logs"} == 1)
             for: 15m
             labels:
               severity: warning
             annotations:
-              summary: "Loki is not ingesting log lines"
-              description: "Loki received zero log lines over 5m for 15m while up. Check Alloy."
+              summary: "VictoriaLogs is not ingesting log lines"
+              description: "VictoriaLogs received zero log lines over 5m for 15m while up. Check Fluent Bit."
 
       - name: homelab.core
         rules:

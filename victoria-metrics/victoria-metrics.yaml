@@ -106,9 +106,9 @@ data:
             source_labels: [id, pod]
             regex: ".+;"
 
-      - job_name: loki
+      - job_name: victoria-logs
         static_configs:
-          - targets: ["loki.loki.svc.cluster.local:3100"]
+          - targets: ["victoria-logs.victoria-logs.svc.cluster.local:9428"]
 
       - job_name: immich-server
         static_configs:
