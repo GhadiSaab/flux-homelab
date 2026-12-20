@@ -42,7 +42,7 @@ spec:
             - {name: CELERY_BROKER_URL, value: "redis://localhost:6379/0"}
             - {name: DISPATCHARR_LOG_LEVEL, value: info}
             - {name: DISPATCHARR_TRUSTED_PROXIES, value: "none"}
-            - {name: UWSGI_WORKERS, value: "1"}
+            - {name: UWSGI_WORKERS, value: "2"}
             - {name: CELERY_MAX_WORKERS, value: "1"}
             - {name: CELERY_MIN_WORKERS, value: "1"}
             - {name: MALLOC_ARENA_MAX, value: "2"}
@@ -58,7 +58,7 @@ spec:
               memory: 384Mi
             limits:
               cpu: "2"
-              memory: 1100Mi
+              memory: 1800Mi
           startupProbe:
             tcpSocket:
               port: http

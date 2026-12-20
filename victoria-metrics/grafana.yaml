@@ -75,7 +75,7 @@ spec:
           image: docker.io/grafana/grafana:13.4.0-distroless
           env:
             - name: GOMEMLIMIT
-              value: "160MiB"
+              value: "300MiB"
             - name: GOGC
               value: "50"
             - name: GF_INSTALL_PLUGINS
@@ -114,7 +114,7 @@ spec:
               cpu: 25m
               memory: 128Mi
             limits:
-              memory: 320Mi
+              memory: 512Mi
           volumeMounts:
             - name: storage
               mountPath: /var/lib/grafana
