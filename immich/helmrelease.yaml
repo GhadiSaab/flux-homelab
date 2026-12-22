@@ -43,7 +43,7 @@ spec:
         server:
           externalDomain: https://immich.gsaab.dev
         machineLearning:
-          enabled: false
+          enabled: true
         storageTemplate:
           enabled: true
           hashVerificationEnabled: true
@@ -55,7 +55,36 @@ spec:
         library:
           existingClaim: immich-library-hdd
     machine-learning:
-      enabled: false
+      enabled: true
+      controllers:
+        main:
+          containers:
+            main:
+              env:
+                HF_XET_CACHE: /cache/huggingface-xet
+                MPLCONFIGDIR: /cache/matplotlib-config
+                TRANSFORMERS_CACHE: /cache
+                # Leave CPU for the other apps on this 4-core node.
+                MACHINE_LEARNING_MODEL_INTRA_OP_THREADS: "2"
+              image:
+                pullPolicy: IfNotPresent
+                repository: ghcr.io/immich-app/immich-machine-learning
+                # Keep in step with the server tag below.
+                tag: v4.0.1
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 256Mi
+                limits:
+                  memory: 3Gi
+      persistence:
+        cache:
+          enabled: true
+          existingClaim: immich-library-hdd
+          globalMounts:
+          - path: /cache
+            subPath: ml-cache
+          type: persistentVolumeClaim
     server:
       controllers:
         main:
