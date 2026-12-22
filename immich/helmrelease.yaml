@@ -67,6 +67,8 @@ spec:
               image:
                 pullPolicy: IfNotPresent
                 repository: ghcr.io/immich-app/immich-server
+                # Ahead of the chart (0.14.0 ships v4.0.0); drop once the chart catches up.
+                tag: v4.0.1
               resources:
                 requests:
                   cpu: 50m
