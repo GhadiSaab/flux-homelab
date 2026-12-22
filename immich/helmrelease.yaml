@@ -53,7 +53,7 @@ spec:
         enabled: true
       persistence:
         library:
-          existingClaim: immich-library
+          existingClaim: immich-library-hdd
     machine-learning:
       enabled: false
     server:

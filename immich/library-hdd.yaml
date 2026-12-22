@@ -1,0 +1,33 @@
+# Photo library on the 8TB drive. The path is a subfolder of the mount, so
+# Immich refuses to start if the drive is missing instead of filling /.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: immich-library-hdd
+spec:
+  capacity:
+    storage: 4Ti
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  claimRef:
+    namespace: immich
+    name: immich-library-hdd
+  hostPath:
+    path: /mnt/storage/photos/immich
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: immich-library-hdd
+  namespace: immich
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: immich-library-hdd
+  resources:
+    requests:
+      storage: 4Ti

@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - pvc.yaml
+  - library-hdd.yaml
   - cloudnative-pg.yaml
   - database-podmonitor.yaml
   - ocirepo.yaml
