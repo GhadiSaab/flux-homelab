@@ -83,6 +83,7 @@ spec:
           - path: /config
       media:
         type: hostPath
-        hostPath: /home/ghadi/jellyfin-media
+        hostPath: /mnt/storage/media
+        hostPathType: Directory
         globalMounts:
           - path: /media

@@ -53,7 +53,7 @@ spec:
             claimName: sonarr
         - name: requests
           hostPath:
-            path: /home/ghadi/jellyfin-media/requests
+            path: /mnt/storage/media/requests
             type: Directory
 ---
 apiVersion: v1

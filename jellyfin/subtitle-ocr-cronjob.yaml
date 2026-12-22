@@ -60,17 +60,17 @@ spec:
                 sizeLimit: 750Mi
             - name: movies
               hostPath:
-                path: /home/ghadi/jellyfin-media/movies
+                path: /mnt/storage/media/movies
                 type: Directory
             - name: shows
               hostPath:
-                path: /home/ghadi/jellyfin-media/tvshows
+                path: /mnt/storage/media/tvshows
                 type: Directory
             - name: temporary-movies
               hostPath:
-                path: /home/ghadi/jellyfin-media/requests/movies
+                path: /mnt/storage/media/requests/movies
                 type: Directory
             - name: temporary-shows
               hostPath:
-                path: /home/ghadi/jellyfin-media/requests/shows
+                path: /mnt/storage/media/requests/shows
                 type: Directory
