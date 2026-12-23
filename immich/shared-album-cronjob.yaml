@@ -1,0 +1,78 @@
+# Remembers which matches were handled, so photos removed from the album stay out.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: shared-album-state
+  namespace: immich
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: immich-shared-album
+  namespace: immich
+spec:
+  schedule: "30 4 * * *"
+  timeZone: Europe/Paris
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 900
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: shared-album
+              image: docker.io/library/python:3.13-alpine@sha256:2dafa4c95926379dcc636436837cce19e084c7c42cf65f141e011529febca06e
+              command: [python, -I, -u, /opt/shared-album/shared-album.py]
+              env:
+                - {name: IMMICH_URL, value: "http://immich-server:2283"}
+                - {name: API_KEY_FILE, value: /secrets/api-key}
+                - {name: STATE_FILE, value: /state/handled.json}
+                # "Ghadi & Dana"
+                - {name: ALBUM_ID, value: fedeab7f-93d0-4df9-91ae-72bc5d4198f5}
+                # Ghadi, Dana
+                - {name: PERSON_IDS, value: "6f61996e-dde9-4a5f-9ead-6cfa604494bd,ca7f5cca-8b30-4409-b20d-c4b428542198"}
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - {name: script, mountPath: /opt/shared-album, readOnly: true}
+                - {name: key, mountPath: /secrets, readOnly: true}
+                - {name: state, mountPath: /state}
+          volumes:
+            - name: script
+              configMap:
+                name: immich-shared-album
+            - name: key
+              secret:
+                secretName: immich-shared-album
+                defaultMode: 0440
+            - name: state
+              persistentVolumeClaim:
+                claimName: shared-album-state

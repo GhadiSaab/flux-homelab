@@ -8,3 +8,10 @@ resources:
   - database-podmonitor.yaml
   - ocirepo.yaml
   - helmrelease.yaml
+  - shared-album-sealedsecret.yaml
+  - shared-album-cronjob.yaml
+configMapGenerator:
+  - name: immich-shared-album
+    namespace: immich
+    files:
+      - shared-album.py
