@@ -10,4 +10,5 @@ resources:
   - flaresolverr.yaml
   - qbittorrent.yaml
   - maintainerr.yaml
+  - cleanuparr.yaml
   - ingress.yaml
