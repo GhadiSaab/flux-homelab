@@ -103,7 +103,7 @@ spec:
                   cpu: 50m
                   memory: 256Mi
                 limits:
-                  memory: 2560Mi
+                  memory: 4Gi
       enabled: true
       ingress:
         main:
