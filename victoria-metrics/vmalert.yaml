@@ -149,15 +149,13 @@ data:
               description: "Check: systemctl status homelab-disk-metrics"
 
           - alert: BackupStale
-            expr: |
-              time() - homelab_backup_last_success_timestamp_seconds > 129600
-              or absent(homelab_backup_last_success_timestamp_seconds{job_name="homelab"})
+            expr: time() - homelab_backup_last_success_timestamp_seconds > 129600
             for: 1h
             labels:
               severity: critical
             annotations:
               summary: "Backup {{ $labels.job_name }} has not succeeded for over 36h"
-              description: "homelab: journalctl -u homelab-backup. media-stack: run /usr/local/sbin/media-stack-backup."
+              description: "Run /usr/local/sbin/media-stack-backup on the homelab to see the error."
 ---
 apiVersion: apps/v1
 kind: Deployment
