@@ -1,0 +1,6 @@
+[Unit]
+Description=Drive health metrics
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-disk-metrics

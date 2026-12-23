@@ -1,0 +1,28 @@
+# Tailnet-only: paperless.gsaab.dev points at the homelab's Tailscale IP
+# (same pattern as learnharness), served on websecure (443) alone.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paperless
+  namespace: paperless
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - paperless.gsaab.dev
+      secretName: paperless-tls
+  rules:
+    - host: paperless.gsaab.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paperless
+                port:
+                  number: 8000
