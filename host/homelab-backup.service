@@ -1,0 +1,6 @@
+[Unit]
+Description=Nightly local backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-backup

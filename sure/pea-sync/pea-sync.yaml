@@ -25,6 +25,8 @@ spec:
   jobTemplate:
     spec:
       backoffLimit: 0
+      # A stuck run would otherwise block every later one (Forbid).
+      activeDeadlineSeconds: 1800
       ttlSecondsAfterFinished: 604800
       template:
         spec:

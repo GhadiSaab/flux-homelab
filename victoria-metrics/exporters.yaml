@@ -22,6 +22,8 @@ spec:
             - --path.sysfs=/host/sys
             - --path.rootfs=/host/root
             - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+|run/k3s/.+)($|/)
+            # Written by host/homelab-backup and host/homelab-disk-metrics.
+            - --collector.textfile.directory=/host/root/var/lib/node_exporter/textfile
             - --no-collector.infiniband
             - --no-collector.btrfs
             - --no-collector.nfs

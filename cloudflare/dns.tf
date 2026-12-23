@@ -25,6 +25,7 @@ locals {
   a_records = {
     finance      = { name = "finance.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Sure finance (tailnet only)" }
     learnharness = { name = "learnharness.gsaab.dev", content = local.tailscale_ip, ttl = 300, comment = "LearnHarness - tailnet only" }
+    paperless    = { name = "paperless.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Paperless documents (tailnet only)" }
     freebox      = { name = "freebox.gsaab.dev", content = local.freebox_ip, ttl = 1 }
     minecraft    = { name = "minecraft.gsaab.dev", content = local.freebox_ip, ttl = 1 }
     tun          = { name = "tun.gsaab.dev", content = local.freebox_ip, ttl = 1 }

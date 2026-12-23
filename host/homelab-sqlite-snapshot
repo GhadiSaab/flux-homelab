@@ -1,0 +1,39 @@
+#!/usr/bin/python3 -I
+"""Usage: homelab-sqlite-snapshot DEST EXCLUDE_FILE ROOT...
+
+Copies every SQLite database under ROOT with SQLite's online backup API and
+lists the live files (and their -wal/-shm) in EXCLUDE_FILE for restic.
+"""
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+dest, exclude, roots = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
+excluded, failed = [], []
+for root in roots:
+    for folder, _, names in os.walk(root):
+        for name in names:
+            src = Path(folder, name)
+            try:
+                if src.is_symlink() or not src.is_file():
+                    continue
+                with open(src, "rb") as f:
+                    if f.read(16) != b"SQLite format 3\0":
+                        continue
+                out = dest / src.relative_to("/")
+                out.parent.mkdir(parents=True, exist_ok=True)
+                a = sqlite3.connect(src.as_uri() + "?mode=ro", uri=True, timeout=30)
+                b = sqlite3.connect(out)
+                a.backup(b)
+                a.close()
+                b.close()
+            except (OSError, sqlite3.Error) as e:
+                # Keep the raw file in the backup rather than losing it.
+                failed.append(f"{src}: {e}")
+                continue
+            excluded += [str(src) + s for s in ("", "-wal", "-shm")]
+exclude.write_text("".join(p + "\n" for p in excluded))
+print(f"sqlite: {len(excluded) // 3} snapshotted, {len(failed)} copied raw")
+for line in failed:
+    print("  raw:", line)

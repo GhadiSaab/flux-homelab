@@ -1,0 +1,41 @@
+#!/usr/bin/python3 -I
+"""Writes drive health and backup age for node-exporter's textfile collector."""
+import json
+import os
+import subprocess
+from pathlib import Path
+
+OUT = Path("/var/lib/node_exporter/textfile/homelab_disks.prom")
+ATTRS = {5: "reallocated", 187: "reported_uncorrectable", 197: "pending", 198: "offline_uncorrectable"}
+
+lines = []
+for name, args in {
+    "storage": ["-d", "sat", "/dev/disk/by-uuid/7fc257be-71ea-4fb6-909e-1c35b9857ac6"],
+    "nvme": ["/dev/nvme0"],
+}.items():
+    r = subprocess.run(["/usr/sbin/smartctl", "-j", "-H", "-A", *args], capture_output=True, text=True, timeout=60)
+    data = json.loads(r.stdout or "{}")
+    passed = data.get("smart_status", {}).get("passed")
+    lines.append(f'homelab_smart_readable{{disk="{name}"}} {int(passed is not None)}')
+    if passed is None:
+        continue
+    lines.append(f'homelab_smart_passed{{disk="{name}"}} {int(passed)}')
+    if "current" in data.get("temperature", {}):
+        lines.append(f'homelab_smart_temperature_celsius{{disk="{name}"}} {data["temperature"]["current"]}')
+    for a in data.get("ata_smart_attributes", {}).get("table", []):
+        if a["id"] in ATTRS:
+            # The low 16 bits hold the count; some vendors pack more above them.
+            lines.append(f'homelab_smart_bad_sectors{{disk="{name}",kind="{ATTRS[a["id"]]}"}} {a["raw"]["value"] & 0xFFFF}')
+    nvme = data.get("nvme_smart_health_information_log", {})
+    if nvme:
+        lines.append(f'homelab_smart_bad_sectors{{disk="{name}",kind="media_errors"}} {nvme["media_errors"]}')
+        lines.append(f'homelab_smart_wear_percent{{disk="{name}"}} {nvme["percentage_used"]}')
+
+media = sorted(Path("/var/backups/media-stack").glob("????-??-??.tar.gz"))
+if media:
+    lines.append(f'homelab_backup_last_success_timestamp_seconds{{job_name="media-stack"}} {int(media[-1].stat().st_mtime)}')
+
+tmp = OUT.with_suffix(".tmp")
+tmp.write_text("\n".join(lines) + "\n")
+os.chmod(tmp, 0o644)
+tmp.replace(OUT)

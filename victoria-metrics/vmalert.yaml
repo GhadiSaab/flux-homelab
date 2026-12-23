@@ -80,13 +80,84 @@ data:
               description: "Memory utilization has exceeded 90% for 10m."
 
           - alert: NodeDiskSpaceLow
-            expr: (node_filesystem_avail_bytes{mountpoint="/",fstype!="tmpfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="tmpfs"}) < 0.10
+            expr: (node_filesystem_avail_bytes{mountpoint=~"/|/var|/home|/mnt/storage",fstype="ext4"} / node_filesystem_size_bytes{mountpoint=~"/|/var|/home|/mnt/storage",fstype="ext4"}) < 0.10
             for: 10m
             labels:
               severity: critical
             annotations:
-              summary: "Root disk < 10% free on {{ $labels.node }}"
-              description: "Root filesystem free space is below 10%."
+              summary: "{{ $labels.mountpoint }} < 10% free on {{ $labels.node }}"
+              description: "Free space on {{ $labels.mountpoint }} is below 10%."
+
+      - name: homelab.storage
+        rules:
+          - alert: StorageDriveMissing
+            expr: |
+              absent(node_filesystem_size_bytes{mountpoint="/mnt/storage"})
+              and on () (up{job="node-exporter"} == 1)
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "8TB drive is not mounted"
+              description: "/mnt/storage is missing: check the USB dock. Immich, Paperless and media depend on it."
+
+          - alert: StorageDriveReadOnly
+            expr: node_filesystem_readonly{mountpoint="/mnt/storage"} == 1
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "8TB drive went read-only"
+              description: "The kernel remounted /mnt/storage read-only, usually after I/O errors."
+
+          - alert: DiskSmartFailing
+            expr: homelab_smart_passed == 0
+            labels:
+              severity: critical
+            annotations:
+              summary: "SMART health check failed: {{ $labels.disk }}"
+              description: "The drive predicts its own failure. Back it up and replace it."
+
+          - alert: DiskBadSectors
+            expr: homelab_smart_bad_sectors > 0
+            for: 1h
+            labels:
+              severity: warning
+            annotations:
+              summary: "Drive {{ $labels.disk }} reports {{ $value }} {{ $labels.kind }} errors"
+              description: "Bad sectors that keep increasing mean the drive is wearing out."
+
+          - alert: DiskTooHot
+            expr: homelab_smart_temperature_celsius{disk="storage"} > 55
+            for: 1h
+            labels:
+              severity: warning
+            annotations:
+              summary: "8TB drive is at {{ $value }}C"
+              description: "Above 55C for an hour: improve airflow around the dock."
+
+          - alert: DiskHealthUnknown
+            expr: |
+              homelab_smart_readable == 0
+              or time() - node_textfile_mtime_seconds{file=~".*homelab_disks.prom"} > 7200
+              or absent(homelab_smart_readable{disk="storage"})
+            for: 1h
+            labels:
+              severity: warning
+            annotations:
+              summary: "Drive health is not being reported"
+              description: "Check: systemctl status homelab-disk-metrics"
+
+          - alert: BackupStale
+            expr: |
+              time() - homelab_backup_last_success_timestamp_seconds > 129600
+              or absent(homelab_backup_last_success_timestamp_seconds{job_name="homelab"})
+            for: 1h
+            labels:
+              severity: critical
+            annotations:
+              summary: "Backup {{ $labels.job_name }} has not succeeded for over 36h"
+              description: "homelab: journalctl -u homelab-backup. media-stack: run /usr/local/sbin/media-stack-backup."
 ---
 apiVersion: apps/v1
 kind: Deployment
