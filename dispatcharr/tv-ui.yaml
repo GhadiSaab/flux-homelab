@@ -3,6 +3,8 @@ kind: ConfigMap
 metadata:
   name: dispatcharr-tv-config
   namespace: dispatcharr
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 data:
   default.conf: |
     server {
