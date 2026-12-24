@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: tunarr-data
+  namespace: dispatcharr
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tunarr
+  namespace: dispatcharr
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: tunarr
+  template:
+    metadata:
+      labels:
+        app: tunarr
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        supplementalGroups:
+          - 44
+          - 992
+      containers:
+        - name: tunarr
+          image: chrisbenincasa/tunarr:2026.12.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: TZ, value: Europe/Paris}
+            - {name: TUNARR_SERVER_PORT, value: "8000"}
+            - {name: TUNARR_DATA_DIR, value: /config/tunarr}
+            - {name: LOG_LEVEL, value: info}
+          ports:
+            - name: http
+              containerPort: 8000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: "2"
+              memory: 512Mi
+              gpu.intel.com/i915: 1
+          startupProbe:
+            httpGet:
+              path: /api/version
+              port: http
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet:
+              path: /api/version
+              port: http
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /api/version
+              port: http
+            periodSeconds: 30
+          volumeMounts:
+            - name: data
+              mountPath: /config/tunarr
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: tunarr-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tunarr
+  namespace: dispatcharr
+spec:
+  selector:
+    app: tunarr
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tunarr
+  namespace: dispatcharr
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: tunarr.gsaab.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tunarr
+                port:
+                  number: 8000
