@@ -520,8 +520,16 @@ kind: Ingress
 metadata:
   name: dispatcharr-tv
   namespace: dispatcharr
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - tv.gsaab.dev
+      secretName: dispatcharr-tv-tls
   rules:
     - host: tv.gsaab.dev
       http:
