@@ -39,7 +39,7 @@ spec:
           env:
             - {name: TZ, value: Europe/Paris}
             - {name: TUNARR_SERVER_PORT, value: "8000"}
-            - {name: TUNARR_DATA_DIR, value: /config/tunarr}
+            - {name: TUNARR_DATABASE_PATH, value: /config/tunarr}
             - {name: LOG_LEVEL, value: info}
           ports:
             - name: http
@@ -47,27 +47,30 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 64Mi
+              memory: 128Mi
             limits:
               cpu: "2"
-              memory: 512Mi
+              memory: 1024Mi
               gpu.intel.com/i915: 1
           startupProbe:
             httpGet:
               path: /api/version
               port: http
             periodSeconds: 5
+            timeoutSeconds: 3
             failureThreshold: 36
           readinessProbe:
             httpGet:
               path: /api/version
               port: http
             periodSeconds: 15
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /api/version
               port: http
             periodSeconds: 30
+            timeoutSeconds: 3
           volumeMounts:
             - name: data
               mountPath: /config/tunarr
