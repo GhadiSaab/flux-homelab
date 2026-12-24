@@ -81,6 +81,12 @@ spec:
         existingClaim: jellyfin-config
         globalMounts:
           - path: /config
+      transcodes:
+        type: emptyDir
+        medium: Memory
+        sizeLimit: 512Mi
+        globalMounts:
+          - path: /config/cache/transcodes
       media:
         type: hostPath
         hostPath: /mnt/storage/media
