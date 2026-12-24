@@ -14,6 +14,10 @@ data:
         root /usr/share/nginx/html;
         index index.html;
 
+        location = /favicon.ico {
+            return 204;
+        }
+
         location = / {
             try_files /index.html =404;
             add_header Cache-Control "no-cache";
@@ -280,27 +284,42 @@ data:
           renderList();
 
           destroyPlayer();
-          if (window.mpegts && mpegts.isSupported()) {
-            player = mpegts.createPlayer({
-              type: "mpegts",
-              isLive: true,
-              url: ch.url,
-            }, {
-              enableWorker: true,
-              liveBufferLatencyChasing: true,
-              liveBufferLatencyMaxLatency: 4.5,
-              liveBufferLatencyMinRemain: 1.0,
-            });
-            player.attachMediaElement(video);
-            player.load();
-            player.play().catch(() => {});
-            player.on(mpegts.Events.ERROR, (type, detail) => {
-              liveDot.classList.remove("on");
-              setStatus(`Stream interrupted (${detail}) — click Reload or pick another channel`, false);
-            });
-          } else {
-            video.src = ch.url;
-            video.play().catch(() => {});
+          const streamUrl = new URL(ch.url, location.origin).href;
+          try {
+            if (window.mpegts && mpegts.isSupported()) {
+              player = mpegts.createPlayer({
+                type: "mpegts",
+                isLive: true,
+                url: streamUrl,
+              }, {
+                enableWorker: false,
+                enableStashBuffer: true,
+                stashInitialSize: 384 * 1024,
+                liveBufferLatencyChasing: true,
+                liveBufferLatencyMaxLatency: 5.0,
+                liveBufferLatencyMinRemain: 1.0,
+              });
+              player.attachMediaElement(video);
+              player.load();
+              const p = player.play();
+              if (p && p.catch) {
+                p.catch(() => {
+                  video.muted = true;
+                  player.play().catch(() => {});
+                  setStatus("Playing muted (click speaker to unmute)", false);
+                });
+              }
+              player.on(mpegts.Events.ERROR, (type, detail, info) => {
+                liveDot.classList.remove("on");
+                const msg = info && info.msg ? `${detail}: ${info.msg}` : `${type} / ${detail}`;
+                setStatus(`Stream error (${msg}) — click Reload`, false);
+              });
+            } else {
+              video.src = streamUrl;
+              video.play().catch(() => {});
+            }
+          } catch (err) {
+            setStatus("Player error: " + (err && err.message ? err.message : err), false);
           }
         }
 
