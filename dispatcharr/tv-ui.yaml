@@ -1,0 +1,514 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dispatcharr-tv-config
+  namespace: dispatcharr
+data:
+  default.conf: |
+    server {
+        listen 80;
+        server_name _;
+
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location = / {
+            try_files /index.html =404;
+            add_header Cache-Control "no-cache";
+        }
+
+        location /output/ {
+            proxy_pass http://dispatcharr.dispatcharr.svc.cluster.local:9191;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_buffering off;
+        }
+
+        location /api/ {
+            proxy_pass http://dispatcharr.dispatcharr.svc.cluster.local:9191;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+        }
+
+        location /logos/ {
+            proxy_pass http://dispatcharr.dispatcharr.svc.cluster.local:9191;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+        }
+
+        location /proxy/ {
+            proxy_pass http://dispatcharr.dispatcharr.svc.cluster.local:9191;
+            proxy_http_version 1.1;
+            proxy_set_header Host $http_host;
+            proxy_set_header Connection "";
+            proxy_buffering off;
+            proxy_request_buffering off;
+            proxy_read_timeout 24h;
+            proxy_send_timeout 24h;
+            chunked_transfer_encoding on;
+        }
+    }
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>Homelab TV</title>
+      <script src="https://cdn.jsdelivr.net/npm/mpegts.js@1.8.0/dist/mpegts.min.js"></script>
+      <style>
+        :root {
+          --bg: #0b0d12;
+          --panel: #12161f;
+          --panel-2: #181e2b;
+          --border: #242c3d;
+          --text: #eef2f8;
+          --muted: #8b95ab;
+          --accent: #3b82f6;
+          --accent-soft: rgba(59, 130, 246, 0.16);
+          --live: #22c55e;
+          --star: #f59e0b;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
+        .app { display: grid; grid-template-columns: 330px 1fr; height: 100vh; overflow: hidden; }
+        @media (max-width: 820px) {
+          .app { grid-template-columns: 1fr; grid-template-rows: 42vh 1fr; }
+          .sidebar { order: 2; border-right: none; border-top: 1px solid var(--border); }
+          .stage { order: 1; }
+        }
+        .sidebar {
+          display: flex; flex-direction: column; min-height: 0;
+          background: var(--panel); border-right: 1px solid var(--border);
+        }
+        .sb-top { padding: 14px 14px 10px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+        .brand { display: flex; justify-content: space-between; align-items: center; }
+        .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+        .brand .count { font-size: 11px; color: var(--muted); background: var(--panel-2); padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); }
+        .search {
+          width: 100%; background: var(--bg); border: 1px solid var(--border); color: var(--text);
+          border-radius: 8px; padding: 8px 10px; font-size: 13px; outline: none;
+        }
+        .search:focus { border-color: var(--accent); }
+        .groups { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow-y: auto; }
+        .g-btn {
+          background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+          font-size: 11.5px; padding: 4px 9px; border-radius: 99px; cursor: pointer; white-space: nowrap;
+        }
+        .g-btn:hover { color: var(--text); border-color: #364159; }
+        .g-btn.active { background: var(--accent-soft); color: #93c5fd; border-color: var(--accent); font-weight: 600; }
+        .list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+        .ch {
+          display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+          cursor: pointer; border: 1px solid transparent; background: transparent; color: inherit;
+          text-align: left; width: 100%;
+        }
+        .ch:hover { background: var(--panel-2); }
+        .ch.active { background: var(--accent-soft); border-color: var(--accent); }
+        .ch-logo {
+          width: 34px; height: 24px; border-radius: 4px; background: var(--bg); object-fit: contain;
+          flex-shrink: 0; border: 1px solid var(--border); padding: 2px;
+        }
+        .ch-logo-fallback {
+          width: 34px; height: 24px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--border);
+          display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+          color: var(--muted); flex-shrink: 0;
+        }
+        .ch-info { flex: 1; min-width: 0; }
+        .ch-name { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ch-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .fav-btn {
+          background: none; border: none; color: #475569; font-size: 15px; cursor: pointer; padding: 2px 4px; flex-shrink: 0;
+        }
+        .fav-btn.on { color: var(--star); }
+        .stage { display: flex; flex-direction: column; min-height: 0; background: #000; position: relative; }
+        .video-wrap { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; min-height: 0; }
+        video { width: 100%; height: 100%; max-height: 100%; background: #000; }
+        .overlay {
+          position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+          justify-content: center; gap: 10px; background: rgba(0, 0, 0, 0.72); color: var(--text);
+          pointer-events: none; transition: opacity 0.2s;
+        }
+        .overlay.hidden { opacity: 0; }
+        .spinner {
+          width: 30px; height: 30px; border: 3px solid rgba(255, 255, 255, 0.18);
+          border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .bar {
+          display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+          padding: 10px 16px; background: var(--panel); border-top: 1px solid var(--border);
+        }
+        .now { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+        .live-dot.on { background: var(--live); box-shadow: 0 0 8px var(--live); }
+        .now-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .now-sub { font-size: 11.5px; color: var(--muted); }
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .btn {
+          background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+          font-size: 12px; padding: 6px 10px; border-radius: 7px; cursor: pointer;
+        }
+        .btn:hover { border-color: var(--accent); }
+      </style>
+    </head>
+    <body>
+      <div class="app">
+        <aside class="sidebar">
+          <div class="sb-top">
+            <div class="brand">
+              <h1>Homelab TV</h1>
+              <span class="count" id="count">Loading...</span>
+            </div>
+            <input class="search" id="search" type="search" placeholder="Search channels (e.g. beIN, MTV)..." />
+            <div class="groups" id="groups"></div>
+          </div>
+          <div class="list" id="list"></div>
+        </aside>
+        <main class="stage">
+          <div class="video-wrap">
+            <video id="video" controls autoplay playsinline></video>
+            <div class="overlay" id="overlay">
+              <div class="spinner" id="spinner" style="display:none"></div>
+              <div id="statusText">Select a channel to start watching</div>
+            </div>
+          </div>
+          <div class="bar">
+            <div class="now">
+              <span class="live-dot" id="liveDot"></span>
+              <div>
+                <div class="now-title" id="nowTitle">No channel selected</div>
+                <div class="now-sub" id="nowSub">Tip: ↑ / ↓ to zap channels · F fullscreen · M mute</div>
+              </div>
+            </div>
+            <div class="actions">
+              <button class="btn" id="btnPrev">Prev</button>
+              <button class="btn" id="btnNext">Next</button>
+              <button class="btn" id="btnReload">Reload</button>
+              <button class="btn" id="btnCopy">Copy URL</button>
+              <button class="btn" id="btnFs">Fullscreen</button>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <script>
+        const video = document.getElementById("video");
+        const listEl = document.getElementById("list");
+        const groupsEl = document.getElementById("groups");
+        const searchEl = document.getElementById("search");
+        const countEl = document.getElementById("count");
+        const overlay = document.getElementById("overlay");
+        const spinner = document.getElementById("spinner");
+        const statusText = document.getElementById("statusText");
+        const nowTitle = document.getElementById("nowTitle");
+        const nowSub = document.getElementById("nowSub");
+        const liveDot = document.getElementById("liveDot");
+
+        let channels = [];
+        let filtered = [];
+        let activeGroup = "beIN Sports";
+        let current = null;
+        let player = null;
+        let retryTimer = null;
+        const favs = new Set(JSON.parse(localStorage.getItem("tv_favs") || "[]"));
+
+        function saveFavs() {
+          localStorage.setItem("tv_favs", JSON.stringify([...favs]));
+        }
+
+        function toRelativeUrl(raw) {
+          try {
+            const u = new URL(raw);
+            return u.pathname + u.search;
+          } catch {
+            return raw;
+          }
+        }
+
+        function parseM3U(text) {
+          const lines = text.split(/\r?\n/);
+          const out = [];
+          let meta = null;
+          for (const raw of lines) {
+            const line = raw.trim();
+            if (!line) continue;
+            if (line.startsWith("#EXTINF:")) {
+              const attr = (k) => {
+                const m = line.match(new RegExp(k + '="([^"]*)"'));
+                return m ? m[1] : "";
+              };
+              const comma = line.lastIndexOf(",");
+              const name = comma >= 0 ? line.slice(comma + 1).trim() : attr("tvg-name");
+              meta = {
+                name,
+                num: attr("tvg-chno") || attr("tvg-id"),
+                logo: attr("tvg-logo") ? toRelativeUrl(attr("tvg-logo")) : "",
+                group: attr("group-title") || "Other",
+              };
+            } else if (!line.startsWith("#") && meta) {
+              out.push({ ...meta, url: toRelativeUrl(line), fullUrl: line });
+              meta = null;
+            }
+          }
+          return out;
+        }
+
+        function setStatus(text, loading) {
+          statusText.textContent = text;
+          spinner.style.display = loading ? "block" : "none";
+          overlay.classList.toggle("hidden", !text);
+        }
+
+        function destroyPlayer() {
+          if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+          if (player) {
+            try { player.pause(); player.unload(); player.detachMediaElement(); player.destroy(); } catch {}
+            player = null;
+          }
+        }
+
+        function playChannel(ch) {
+          current = ch;
+          localStorage.setItem("tv_last", ch.url);
+          nowTitle.textContent = ch.name;
+          nowSub.textContent = `${ch.group}${ch.num ? " · #" + ch.num : ""}`;
+          liveDot.classList.remove("on");
+          setStatus(`Tuning ${ch.name}...`, true);
+          renderList();
+
+          destroyPlayer();
+          if (window.mpegts && mpegts.isSupported()) {
+            player = mpegts.createPlayer({
+              type: "mpegts",
+              isLive: true,
+              url: ch.url,
+            }, {
+              enableWorker: true,
+              liveBufferLatencyChasing: true,
+              liveBufferLatencyMaxLatency: 4.5,
+              liveBufferLatencyMinRemain: 1.0,
+            });
+            player.attachMediaElement(video);
+            player.load();
+            player.play().catch(() => {});
+            player.on(mpegts.Events.ERROR, (type, detail) => {
+              liveDot.classList.remove("on");
+              setStatus(`Stream interrupted (${detail}) — click Reload or pick another channel`, false);
+            });
+          } else {
+            video.src = ch.url;
+            video.play().catch(() => {});
+          }
+        }
+
+        video.addEventListener("playing", () => {
+          liveDot.classList.add("on");
+          setStatus("", false);
+        });
+        video.addEventListener("waiting", () => {
+          if (current) setStatus(`Buffering ${current.name}...`, true);
+        });
+
+        function renderGroups() {
+          const counts = new Map();
+          for (const ch of channels) counts.set(ch.group, (counts.get(ch.group) || 0) + 1);
+          const priority = ["Favorites", "beIN Sports", "Sports", "Lebanon"];
+          const names = ["All", "Favorites", ...[...counts.keys()].sort((a, b) => {
+            const ia = priority.indexOf(a), ib = priority.indexOf(b);
+            if (ia !== -1 || ib !== -1) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+            return a.localeCompare(b);
+          })];
+          if (!names.includes(activeGroup)) activeGroup = "All";
+
+          groupsEl.innerHTML = "";
+          for (const g of names) {
+            const n = g === "All" ? channels.length : g === "Favorites" ? favs.size : (counts.get(g) || 0);
+            if (g === "Favorites" && n === 0 && activeGroup !== "Favorites") continue;
+            const b = document.createElement("button");
+            b.className = "g-btn" + (activeGroup === g ? " active" : "");
+            b.textContent = `${g} (${n})`;
+            b.onclick = () => { activeGroup = g; renderGroups(); renderList(); };
+            groupsEl.appendChild(b);
+          }
+        }
+
+        function renderList() {
+          const q = searchEl.value.trim().toLowerCase();
+          filtered = channels.filter(ch => {
+            if (activeGroup === "Favorites" && !favs.has(ch.url)) return false;
+            else if (activeGroup !== "All" && activeGroup !== "Favorites" && ch.group !== activeGroup) return false;
+            if (q && !ch.name.toLowerCase().includes(q) && !String(ch.num).includes(q) && !ch.group.toLowerCase().includes(q)) return false;
+            return true;
+          });
+          countEl.textContent = `${filtered.length} / ${channels.length}`;
+          listEl.innerHTML = "";
+          for (const ch of filtered) {
+            const row = document.createElement("div");
+            row.className = "ch" + (current && current.url === ch.url ? " active" : "");
+            row.onclick = () => playChannel(ch);
+
+            if (ch.logo) {
+              const img = document.createElement("img");
+              img.className = "ch-logo";
+              img.src = ch.logo;
+              img.loading = "lazy";
+              img.onerror = () => img.replaceWith(makeFallback(ch));
+              row.appendChild(img);
+            } else {
+              row.appendChild(makeFallback(ch));
+            }
+
+            const info = document.createElement("div");
+            info.className = "ch-info";
+            info.innerHTML = `<div class="ch-name"></div><div class="ch-meta"></div>`;
+            info.querySelector(".ch-name").textContent = ch.name;
+            info.querySelector(".ch-meta").textContent = `${ch.group}${ch.num ? " · #" + ch.num : ""}`;
+            row.appendChild(info);
+
+            const star = document.createElement("button");
+            star.className = "fav-btn" + (favs.has(ch.url) ? " on" : "");
+            star.textContent = favs.has(ch.url) ? "★" : "☆";
+            star.title = "Favorite";
+            star.onclick = (e) => {
+              e.stopPropagation();
+              favs.has(ch.url) ? favs.delete(ch.url) : favs.add(ch.url);
+              saveFavs();
+              renderGroups();
+              renderList();
+            };
+            row.appendChild(star);
+            listEl.appendChild(row);
+          }
+        }
+
+        function makeFallback(ch) {
+          const d = document.createElement("div");
+          d.className = "ch-logo-fallback";
+          d.textContent = (ch.name || "TV").slice(0, 3).toUpperCase();
+          return d;
+        }
+
+        function stepChannel(delta) {
+          if (!filtered.length) return;
+          const idx = current ? filtered.findIndex(c => c.url === current.url) : -1;
+          const next = filtered[(idx + delta + filtered.length) % filtered.length];
+          if (next) playChannel(next);
+        }
+
+        searchEl.addEventListener("input", renderList);
+        document.getElementById("btnPrev").onclick = () => stepChannel(-1);
+        document.getElementById("btnNext").onclick = () => stepChannel(1);
+        document.getElementById("btnReload").onclick = () => current && playChannel(current);
+        document.getElementById("btnCopy").onclick = () => {
+          if (!current) return;
+          navigator.clipboard?.writeText(location.origin + current.url);
+        };
+        document.getElementById("btnFs").onclick = () => {
+          if (document.fullscreenElement) document.exitFullscreen();
+          else video.requestFullscreen?.();
+        };
+        document.addEventListener("keydown", (e) => {
+          if (document.activeElement === searchEl) return;
+          if (e.key === "ArrowUp") { e.preventDefault(); stepChannel(-1); }
+          if (e.key === "ArrowDown") { e.preventDefault(); stepChannel(1); }
+          if (e.key.toLowerCase() === "f") document.getElementById("btnFs").click();
+          if (e.key.toLowerCase() === "m") video.muted = !video.muted;
+        });
+
+        fetch("/output/m3u")
+          .then(r => r.text())
+          .then(txt => {
+            channels = parseM3U(txt);
+            renderGroups();
+            renderList();
+            const last = localStorage.getItem("tv_last");
+            const found = channels.find(c => c.url === last);
+            if (found) nowSub.textContent = `Last watched: ${found.name} — click any channel to start`;
+          })
+          .catch(err => setStatus("Failed to load /output/m3u: " + err, false));
+      </script>
+    </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dispatcharr-tv
+  namespace: dispatcharr
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: dispatcharr-tv
+  template:
+    metadata:
+      labels:
+        app: dispatcharr-tv
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+              readOnly: true
+            - name: config
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: dispatcharr-tv-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dispatcharr-tv
+  namespace: dispatcharr
+spec:
+  type: NodePort
+  selector:
+    app: dispatcharr-tv
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30919
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dispatcharr-tv
+  namespace: dispatcharr
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: tv.gsaab.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dispatcharr-tv
+                port:
+                  number: 80

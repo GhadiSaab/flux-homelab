@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - dispatcharr.yaml
   - teamarr.yaml
+  - tv-ui.yaml
