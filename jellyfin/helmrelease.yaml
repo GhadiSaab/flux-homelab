@@ -83,8 +83,6 @@ spec:
           - path: /config
       transcodes:
         type: emptyDir
-        medium: Memory
-        sizeLimit: 512Mi
         globalMounts:
           - path: /config/cache/transcodes
       media:
