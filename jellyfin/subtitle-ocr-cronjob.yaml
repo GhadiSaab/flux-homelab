@@ -43,7 +43,7 @@ spec:
                   memory: 150Mi
                 limits:
                   cpu: "1"
-                  memory: 900Mi
+                  memory: 1536Mi
               volumeMounts:
                 - {name: script, mountPath: /opt/subtitles, readOnly: true}
                 - {name: temporary, mountPath: /tmp}
