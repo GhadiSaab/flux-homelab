@@ -41,6 +41,9 @@ spec:
             - {name: TUNARR_SERVER_PORT, value: "8000"}
             - {name: TUNARR_DATABASE_PATH, value: /config/tunarr}
             - {name: LOG_LEVEL, value: info}
+            - {name: NODE_OPTIONS, value: "--max-old-space-size=256"}
+            - {name: MALLOC_ARENA_MAX, value: "2"}
+            - {name: UV_THREADPOOL_SIZE, value: "2"}
           ports:
             - name: http
               containerPort: 8000
