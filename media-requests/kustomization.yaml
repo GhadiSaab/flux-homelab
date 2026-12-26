@@ -8,8 +8,15 @@ resources:
   - radarr.yaml
   - prowlarr.yaml
   - flaresolverr.yaml
+  - byparr.yaml
+  - prowlarr-reconcile.yaml
   - cyberghost-sealedsecret.yaml
   - qbittorrent.yaml
   - maintainerr.yaml
   - cleanuparr.yaml
   - ingress.yaml
+configMapGenerator:
+  - name: prowlarr-reconcile
+    namespace: media-requests
+    files:
+      - prowlarr-reconcile.py
