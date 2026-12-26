@@ -19,6 +19,64 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         fsGroup: 1000
+      initContainers:
+        # Native sidecar: starts and passes VPN healthcheck before qbittorrent starts,
+        # and enforces a kill-switch firewall for all pod egress.
+        - name: gluetun
+          image: qmcgaw/gluetun:v3
+          restartPolicy: Always
+          securityContext:
+            capabilities:
+              add: ["NET_ADMIN"]
+          env:
+            - {name: TZ, value: Europe/Paris}
+            - {name: VPN_SERVICE_PROVIDER, value: cyberghost}
+            - {name: VPN_TYPE, value: openvpn}
+            - {name: OPENVPN_PROTOCOL, value: udp}
+            - {name: SERVER_COUNTRIES, value: Switzerland}
+            - name: OPENVPN_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cyberghost-openvpn
+                  key: OPENVPN_USER
+            - name: OPENVPN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cyberghost-openvpn
+                  key: OPENVPN_PASSWORD
+            - {name: FIREWALL_OUTBOUND_SUBNETS, value: "10.42.0.0/16,10.43.0.0/16,192.168.1.0/24"}
+            - {name: FIREWALL_INPUT_PORTS, value: "8080"}
+            - {name: HEALTH_VPN_DURATION_INITIAL, value: "30s"}
+          startupProbe:
+            exec:
+              command: ["/gluetun-entrypoint", "healthcheck"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 10
+            failureThreshold: 24
+          livenessProbe:
+            exec:
+              command: ["/gluetun-entrypoint", "healthcheck"]
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 192Mi
+          volumeMounts:
+            - name: tun
+              mountPath: /dev/net/tun
+            - name: cyberghost-certs
+              mountPath: /gluetun/client.crt
+              subPath: client.crt
+              readOnly: true
+            - name: cyberghost-certs
+              mountPath: /gluetun/client.key
+              subPath: client.key
+              readOnly: true
       containers:
         - name: qbittorrent
           image: lscr.io/linuxserver/qbittorrent:latest@sha256:bed7ec2b4268d7a904c864440a78c18ecc53e6b7e054413e9d1c99afb8c7f163
@@ -32,17 +90,6 @@ spec:
             - name: http
               containerPort: 8080
               protocol: TCP
-            # BitTorrent listen port (Freebox forwards WAN 42881 tcp+udp here; Free only
-            # allows 32768-49151). Exposed on the node so peers can connect in;
-            # must match qBittorrent's "listen_port" setting.
-            - name: bt-tcp
-              containerPort: 42881
-              hostPort: 42881
-              protocol: TCP
-            - name: bt-udp
-              containerPort: 42881
-              hostPort: 42881
-              protocol: UDP
           readinessProbe:
             tcpSocket:
               port: http
@@ -61,6 +108,19 @@ spec:
             - name: downloads
               mountPath: /downloads
       volumes:
+        - name: tun
+          hostPath:
+            path: /dev/net/tun
+            type: CharDevice
+        - name: cyberghost-certs
+          secret:
+            secretName: cyberghost-openvpn
+            defaultMode: 0400
+            items:
+              - key: client.crt
+                path: client.crt
+              - key: client.key
+                path: client.key
         - name: config
           persistentVolumeClaim:
             claimName: qbittorrent

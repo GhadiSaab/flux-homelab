@@ -8,6 +8,7 @@ resources:
   - radarr.yaml
   - prowlarr.yaml
   - flaresolverr.yaml
+  - cyberghost-sealedsecret.yaml
   - qbittorrent.yaml
   - maintainerr.yaml
   - cleanuparr.yaml
