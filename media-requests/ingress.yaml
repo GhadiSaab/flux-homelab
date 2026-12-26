@@ -1,4 +1,5 @@
-# LAN-only hostnames (resolved by AdGuard / hosts entries to 192.168.1.89).
+# LAN/tailnet hostnames (resolved by AdGuard to 192.168.1.89, and seerr.gsaab.dev
+# also via Cloudflare A record to the Tailscale IP).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -6,8 +7,20 @@ metadata:
   namespace: media-requests
   labels:
     app.kubernetes.io/part-of: media-requests
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
 spec:
   ingressClassName: traefik
+  tls:
+    - hosts:
+        - seerr.gsaab.dev
+        - radarr.gsaab.dev
+        - sonarr.gsaab.dev
+        - prowlarr.gsaab.dev
+        - cleanuparr.gsaab.dev
+      secretName: media-requests-tls
   rules:
     - host: seerr.gsaab.dev
       http:
