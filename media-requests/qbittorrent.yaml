@@ -20,6 +20,43 @@ spec:
       securityContext:
         fsGroup: 1000
       initContainers:
+        # Enforce qBittorrent's own interface binding to tun0 as a second kill-switch
+        # layer (runs before qbittorrent starts so config is not overwritten on exit).
+        - name: bind-tun0
+          image: busybox:1.36
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          command:
+            - sh
+            - -ec
+            - |
+              CONF=/config/qBittorrent/qBittorrent.conf
+              if [ -f "$CONF" ]; then
+                awk '
+                  BEGIN { in_bt=0; done_if=0; done_ifn=0 }
+                  /^\[BitTorrent\]$/ { in_bt=1; print; next }
+                  /^\[/ {
+                    if (in_bt) {
+                      if (!done_if) { print "Session\\Interface=tun0"; done_if=1 }
+                      if (!done_ifn) { print "Session\\InterfaceName=tun0"; done_ifn=1 }
+                    }
+                    in_bt=0; print; next
+                  }
+                  in_bt && /^Session\\Interface=/ { print "Session\\Interface=tun0"; done_if=1; next }
+                  in_bt && /^Session\\InterfaceName=/ { print "Session\\InterfaceName=tun0"; done_ifn=1; next }
+                  { print }
+                  END {
+                    if (in_bt) {
+                      if (!done_if) print "Session\\Interface=tun0"
+                      if (!done_ifn) print "Session\\InterfaceName=tun0"
+                    }
+                  }
+                ' "$CONF" > "$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+              fi
+          volumeMounts:
+            - name: config
+              mountPath: /config
         # Native sidecar: starts and passes VPN healthcheck before qbittorrent starts,
         # and enforces a kill-switch firewall for all pod egress.
         - name: gluetun
