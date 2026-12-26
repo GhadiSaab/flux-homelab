@@ -27,6 +27,12 @@ locals {
     learnharness = { name = "learnharness.gsaab.dev", content = local.tailscale_ip, ttl = 300, comment = "LearnHarness - tailnet only" }
     paperless    = { name = "paperless.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Paperless documents (tailnet only)" }
     seerr        = { name = "seerr.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Seerr media requests (tailnet only)" }
+    radarr       = { name = "radarr.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Radarr (tailnet only)" }
+    sonarr       = { name = "sonarr.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Sonarr (tailnet only)" }
+    prowlarr     = { name = "prowlarr.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Prowlarr (tailnet only)" }
+    cleanuparr   = { name = "cleanuparr.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Cleanuparr (tailnet only)" }
+    tv           = { name = "tv.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Dispatcharr Live TV UI (tailnet only)" }
+    tunarr       = { name = "tunarr.gsaab.dev", content = local.tailscale_ip, ttl = 1, comment = "Tunarr virtual channels (tailnet only)" }
     freebox      = { name = "freebox.gsaab.dev", content = local.freebox_ip, ttl = 1 }
     minecraft    = { name = "minecraft.gsaab.dev", content = local.freebox_ip, ttl = 1 }
     tun          = { name = "tun.gsaab.dev", content = local.freebox_ip, ttl = 1 }
