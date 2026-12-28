@@ -23,6 +23,10 @@ TEXT_CODECS = {'ass', 'ssa', 'subrip', 'webvtt', 'mov_text', 'text', 'ttml'}
 LANGUAGES = {'en': {'en', 'eng'}, 'fr': {'fr', 'fra', 'fre'}}
 CUE = re.compile(r'^\d\d:\d\d:\d\d,\d{3} --> \d\d:\d\d:\d\d,\d{3}', re.M)
 MAX_CONVERSIONS = 3
+# A 4K remux can exceed 60 GB, and ffmpeg has to read all of it from a USB disk.
+EXTRACT_TIMEOUT = 1200
+MAX_ATTEMPTS = 3
+STATE_FILE = Path('/library/movies/.subtitle-ocr-attempts.json')
 
 def run(*command, timeout=30):
     return subprocess.run(command, check=True, stdout=subprocess.PIPE,
@@ -50,6 +54,23 @@ def has_external_text(video, aliases, forced):
             return True
     return False
 
+def load_attempts():
+    try:
+        attempts = json.loads(STATE_FILE.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+    return attempts if isinstance(attempts, dict) else {}
+
+def save_attempts(attempts):
+    pending = STATE_FILE.with_suffix('.tmp')
+    pending.write_text(json.dumps(attempts, indent=1), encoding='utf-8')
+    pending.replace(STATE_FILE)
+
+def attempt_key(video, language, forced):
+    # Size and mtime are part of the key, so a replaced video gets fresh attempts.
+    info = video.stat()
+    return f'{video}|{info.st_size}|{info.st_mtime_ns}|{language}|{forced}'
+
 def convert(video, track, language, forced):
     original = file_identity(video)
     flags = '.forced' if forced else ''
@@ -57,7 +78,7 @@ def convert(video, track, language, forced):
     with tempfile.TemporaryDirectory(prefix='pgs-', dir='/tmp') as tmp:
         track_file = Path(tmp, f'subtitle.{language}.sup')
         run('ffmpeg', '-v', 'error', '-nostdin', '-i', str(video),
-            '-map', f'0:{track["index"]}', '-c:s', 'copy', '-f', 'sup', str(track_file), timeout=120)
+            '-map', f'0:{track["index"]}', '-c:s', 'copy', '-f', 'sup', str(track_file), timeout=EXTRACT_TIMEOUT)
         run('pgsrip', '--engine', 'tesseract', '--no-tesseract-download',
             '-w', '2', str(track_file), timeout=720)
         text_files = list(Path(tmp).glob('*.srt'))
@@ -101,6 +122,7 @@ def scan(roots):
     attempted = 0
     failures = 0
     now = time.time()
+    attempts = load_attempts()
     for root in roots:
         for video in sorted(root.rglob('*')):
             if video.suffix.casefold() not in VIDEO_EXTENSIONS or video.is_symlink() or not video.is_file():
@@ -109,9 +131,18 @@ def scan(roots):
                 continue
             try:
                 for track, language, forced in plans(video):
+                    key = attempt_key(video, language, forced)
+                    if attempts.get(key, 0) >= MAX_ATTEMPTS:
+                        print(f'Giving up on {video.name} ({language}) after {MAX_ATTEMPTS} attempts.', flush=True)
+                        continue
                     attempted += 1
+                    # Recorded before starting, so a killed job counts too.
+                    attempts[key] = attempts.get(key, 0) + 1
+                    save_attempts(attempts)
                     try:
                         convert(video, track, language, forced)
+                        del attempts[key]
+                        save_attempts(attempts)
                     except (OSError, ValueError, subprocess.SubprocessError) as error:
                         failures += 1
                         print(f'OCR failed for {video.name} ({language}): {type(error).__name__}', flush=True)
