@@ -1,0 +1,325 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: c411-freeleech-script
+  namespace: media-requests
+data:
+  c411-freeleech.py: |
+    """Auto-grab C411 freeleech torrents into an isolated qBittorrent category to farm upload & Zen credits."""
+
+    import http.cookiejar
+    import json
+    import re
+    import sqlite3
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    import uuid
+    import xml.etree.ElementTree as ET
+
+    PROWLARR_API = "http://prowlarr.media-requests.svc.cluster.local:9696/api/v1"
+    QBIT_API = "http://qbittorrent.media-requests.svc.cluster.local:8080/api/v2"
+    QBIT_HOST = "qbittorrent.media-requests.svc.cluster.local:8080"
+    CATEGORY = "c411-freeleech"
+    SAVE_PATH = "/requests/downloads/torrents/complete/c411-freeleech"
+
+    MIN_SIZE_BYTES = 100 * 1024 * 1024        # 100 MiB
+    MAX_SIZE_BYTES = 12 * 1024 * 1024 * 1024  # 12 GiB
+    MAX_TOTAL_BYTES = 150 * 1024 * 1024 * 1024  # 150 GiB total disk budget
+    MAX_TORRENTS = 25
+    MAX_ADDS_PER_RUN = 5
+    MIN_SEEDERS = 1
+    MIN_LEECHERS = 2
+    MIN_PRUNE_SEED_SECS = 7 * 86400           # 7 days (C411 HnR min is 48h)
+    SEED_RATIO_LIMIT = 100
+    SEED_TIME_LIMIT_MIN = 525600              # 365 days
+
+
+    def get_c411_api_key():
+        p_key = ET.parse("/prowlarr/config.xml").findtext("ApiKey")
+        if not p_key:
+            raise RuntimeError("Prowlarr API key not found")
+        req = urllib.request.Request(
+            f"{PROWLARR_API}/indexer",
+            headers={"X-Api-Key": p_key},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            indexers = json.loads(resp.read())
+        for idx in indexers:
+            if (idx.get("definitionName") or "").lower() == "c411":
+                for field in idx.get("fields", []):
+                    if field.get("name") == "apikey" and field.get("value"):
+                        return str(field["value"]).strip()
+        raise RuntimeError("C411 indexer or API key not found in Prowlarr")
+
+
+    def qbit_login():
+        con = sqlite3.connect("file:/radarr/radarr.db?immutable=1", uri=True)
+        row = con.execute(
+            "SELECT Settings FROM DownloadClients WHERE Implementation='QBittorrent'"
+        ).fetchone()
+        con.close()
+        if not row:
+            raise RuntimeError("qBittorrent settings not found in Radarr DB")
+        cfg = json.loads(row[0])
+        cj = http.cookiejar.CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+        hdr = {"Host": QBIT_HOST, "Referer": f"http://{QBIT_HOST}"}
+        req = urllib.request.Request(
+            f"{QBIT_API}/auth/login",
+            data=urllib.parse.urlencode(
+                {"username": cfg["username"], "password": cfg["password"]}
+            ).encode(),
+            headers=hdr,
+        )
+        opener.open(req, timeout=20).read()
+        return opener, hdr
+
+
+    def qbit_get(opener, hdr, path):
+        req = urllib.request.Request(f"{QBIT_API}{path}", headers=hdr)
+        with opener.open(req, timeout=30) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else None
+
+
+    def qbit_post(opener, hdr, path, form):
+        req = urllib.request.Request(
+            f"{QBIT_API}{path}",
+            data=urllib.parse.urlencode(form).encode(),
+            headers=hdr,
+        )
+        with opener.open(req, timeout=30) as resp:
+            return resp.read().decode("utf-8", "replace")
+
+
+    def qbit_add_torrent(opener, hdr, filename, torrent_bytes):
+        boundary = f"----c411fl{uuid.uuid4().hex}"
+        parts = []
+
+        def add_field(name, val):
+            parts.append(
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+                f"{val}\r\n".encode("utf-8")
+            )
+
+        add_field("category", CATEGORY)
+        add_field("savepath", SAVE_PATH)
+        add_field("tags", CATEGORY)
+        add_field("ratioLimit", str(SEED_RATIO_LIMIT))
+        add_field("seedingTimeLimit", str(SEED_TIME_LIMIT_MIN))
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="torrents"; filename="{filename}"\r\n'
+            f"Content-Type: application/x-bittorrent\r\n\r\n".encode("utf-8")
+            + torrent_bytes
+            + b"\r\n"
+        )
+        parts.append(f"--{boundary}--\r\n".encode("utf-8"))
+        body = b"".join(parts)
+        req_hdr = {
+            **hdr,
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        }
+        req = urllib.request.Request(f"{QBIT_API}/torrents/add", data=body, headers=req_hdr)
+        with opener.open(req, timeout=30) as resp:
+            return resp.read().decode("utf-8", "replace").strip()
+
+
+    def norm(s):
+        return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
+
+
+    def fetch_freeleech_candidates(c411_key):
+        url = f"https://c411.org/api/torznab?apikey={urllib.parse.quote(c411_key)}&t=search&limit=100"
+        req = urllib.request.Request(url, headers={"User-Agent": "Prowlarr/1.0"})
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            xml_data = resp.read()
+        root = ET.fromstring(xml_data)
+        ns = "{http://torznab.com/schemas/2015/feed}attr"
+        candidates = []
+        for item in root.findall(".//item"):
+            attrs = {}
+            cats = []
+            for attr in item.findall(ns):
+                name = attr.attrib.get("name")
+                val = attr.attrib.get("value")
+                if name == "category":
+                    cats.append(val)
+                elif name:
+                    attrs[name] = val
+            # STRICT freeleech check: only grab when C411 explicitly reports downloadvolumefactor == 0
+            if attrs.get("downloadvolumefactor") != "0":
+                continue
+            # Skip XXX categories (6000-6999)
+            if any(c and c.startswith("6") for c in cats):
+                continue
+            title = (item.findtext("title") or "").strip()
+            enclosure = item.find("enclosure")
+            dl_url = enclosure.attrib.get("url") if enclosure is not None else ""
+            size = int(item.findtext("size") or (enclosure.attrib.get("length") if enclosure is not None else 0) or 0)
+            seeders = int(attrs.get("seeders") or 0)
+            peers = int(attrs.get("peers") or 0)
+            leechers = max(peers - seeders, 0)
+            if not title or not dl_url:
+                continue
+            if not (MIN_SIZE_BYTES <= size <= MAX_SIZE_BYTES):
+                continue
+            if seeders < MIN_SEEDERS or leechers < MIN_LEECHERS:
+                continue
+            score = (leechers * 3.0 / max(seeders, 1)) + leechers
+            candidates.append({
+                "title": title,
+                "url": dl_url,
+                "size": size,
+                "seeders": seeders,
+                "leechers": leechers,
+                "score": score,
+            })
+        candidates.sort(key=lambda c: c["score"], reverse=True)
+        return candidates
+
+
+    def main():
+        c411_key = get_c411_api_key()
+        opener, hdr = qbit_login()
+
+        # Ensure isolated category exists
+        cats = qbit_get(opener, hdr, "/torrents/categories") or {}
+        if CATEGORY not in cats:
+            qbit_post(opener, hdr, "/torrents/createCategory", {"category": CATEGORY, "savePath": SAVE_PATH})
+
+        all_torrents = qbit_get(opener, hdr, "/torrents/info") or []
+        fl_torrents = [t for t in all_torrents if t.get("category") == CATEGORY]
+
+        # Guarantee all c411-freeleech torrents keep generous share limits
+        fix_hashes = [
+            t["hash"] for t in fl_torrents
+            if t.get("ratio_limit") != SEED_RATIO_LIMIT or t.get("seeding_time_limit") != SEED_TIME_LIMIT_MIN
+        ]
+        if fix_hashes:
+            qbit_post(opener, hdr, "/torrents/setShareLimits", {
+                "hashes": "|".join(fix_hashes),
+                "ratioLimit": SEED_RATIO_LIMIT,
+                "seedingTimeLimit": SEED_TIME_LIMIT_MIN,
+            })
+
+        cur_count = len(fl_torrents)
+        cur_bytes = sum(t.get("size", 0) for t in fl_torrents)
+
+        # Safe pruning: ONLY remove c411-freeleech torrents older than 7 days when over cap
+        if cur_count >= MAX_TORRENTS or cur_bytes >= MAX_TOTAL_BYTES:
+            prunable = [
+                t for t in fl_torrents
+                if t.get("seeding_time", 0) >= MIN_PRUNE_SEED_SECS and t.get("upspeed", 0) == 0
+            ]
+            prunable.sort(key=lambda t: (t.get("uploaded", 0), -t.get("seeding_time", 0)))
+            for t in prunable:
+                if cur_count < MAX_TORRENTS and cur_bytes < MAX_TOTAL_BYTES:
+                    break
+                qbit_post(opener, hdr, "/torrents/delete", {"hashes": t["hash"], "deleteFiles": "true"})
+                cur_count -= 1
+                cur_bytes -= t.get("size", 0)
+                print(f"Pruned old freeleech (>7d): {t['name']}", flush=True)
+
+        existing_norms = {norm(t.get("name")) for t in all_torrents}
+        candidates = fetch_freeleech_candidates(c411_key)
+        print(
+            f"State: {cur_count}/{MAX_TORRENTS} torrents, {cur_bytes/(1024**3):.1f}/{MAX_TOTAL_BYTES/(1024**3):.0f} GiB | "
+            f"eligible freeleech candidates: {len(candidates)}",
+            flush=True,
+        )
+
+        added = 0
+        for c in candidates:
+            if added >= MAX_ADDS_PER_RUN:
+                break
+            if cur_count >= MAX_TORRENTS:
+                break
+            if cur_bytes + c["size"] > MAX_TOTAL_BYTES:
+                continue
+            cn = norm(c["title"])
+            if any(cn[:24] in en or en[:24] in cn for en in existing_norms if len(en) >= 16):
+                continue
+            try:
+                req = urllib.request.Request(c["url"], headers={"User-Agent": "Prowlarr/1.0"})
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    t_bytes = resp.read()
+                if not t_bytes.startswith(b"d"):
+                    continue
+                res = qbit_add_torrent(opener, hdr, f"{cn[:40]}.torrent", t_bytes)
+                if "Ok" in res:
+                    added += 1
+                    cur_count += 1
+                    cur_bytes += c["size"]
+                    existing_norms.add(cn)
+                    print(
+                        f"Added FL: {c['title']} ({c['size']/(1024**3):.2f} GiB, S:{c['seeders']} L:{c['leechers']})",
+                        flush=True,
+                    )
+            except urllib.error.HTTPError as e:
+                print(f"Skip {c['title']}: HTTP {e.code}", flush=True)
+
+        print(f"Done: added {added} freeleech torrent(s).", flush=True)
+
+
+    if __name__ == "__main__":
+        main()
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: c411-freeleech
+  namespace: media-requests
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      activeDeadlineSeconds: 300
+      backoffLimit: 1
+      template:
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            runAsNonRoot: true
+          containers:
+            - name: freeleech
+              image: python:3.12-slim
+              imagePullPolicy: IfNotPresent
+              command: ["python", "/scripts/c411-freeleech.py"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 24Mi
+                limits:
+                  memory: 96Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+                - name: prowlarr
+                  mountPath: /prowlarr
+                  readOnly: true
+                - name: radarr
+                  mountPath: /radarr
+                  readOnly: true
+          volumes:
+            - name: scripts
+              configMap:
+                name: c411-freeleech-script
+                defaultMode: 420
+            - name: prowlarr
+              persistentVolumeClaim:
+                claimName: prowlarr
+                readOnly: true
+            - name: radarr
+              persistentVolumeClaim:
+                claimName: radarr
+                readOnly: true

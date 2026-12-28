@@ -14,6 +14,7 @@ resources:
   - qbittorrent.yaml
   - maintainerr.yaml
   - cleanuparr.yaml
+  - c411-freeleech.yaml
   - ingress.yaml
 configMapGenerator:
   - name: prowlarr-reconcile
