@@ -126,7 +126,8 @@ data:
         }
         req = urllib.request.Request(f"{QBIT_API}/torrents/add", data=body, headers=req_hdr)
         with opener.open(req, timeout=30) as resp:
-            return resp.read().decode("utf-8", "replace").strip()
+            txt = resp.read().decode("utf-8", "replace").strip()
+            return resp.status == 200 and "fails" not in txt.lower()
 
 
     def norm(s):
@@ -252,8 +253,7 @@ data:
                     t_bytes = resp.read()
                 if not t_bytes.startswith(b"d"):
                     continue
-                res = qbit_add_torrent(opener, hdr, f"{cn[:40]}.torrent", t_bytes)
-                if "Ok" in res:
+                if qbit_add_torrent(opener, hdr, f"{cn[:40]}.torrent", t_bytes):
                     added += 1
                     cur_count += 1
                     cur_bytes += c["size"]
