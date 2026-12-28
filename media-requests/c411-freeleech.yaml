@@ -33,11 +33,12 @@ data:
     MAX_ADDS_PER_RUN = 3
     MIN_SEEDERS = 1
     MIN_LEECHERS = 3
-    HDSPACE_MAX_SIZE_BYTES = 45 * 1024 * 1024 * 1024   # 45 GiB (HD-Space 4K/Remux freeleech)
-    HDSPACE_MAX_TOTAL_BYTES = 150 * 1024 * 1024 * 1024  # 150 GiB total disk budget (HD-Space)
+    HDSPACE_MAX_SIZE_BYTES = 50 * 1024 * 1024 * 1024    # 50 GiB (HD-Space 4K/Remux freeleech)
+    HDSPACE_MAX_TOTAL_BYTES = 250 * 1024 * 1024 * 1024  # 250 GiB total disk budget (HD-Space)
     HDSPACE_MAX_TORRENTS = 10
     HDSPACE_MAX_ADDS_PER_RUN = 3
-    REQUEST_DELAY_SECS = 4
+    REQUEST_DELAY_SECS = 5
+    PRIVATE_TRACKER_DOMAINS = ("c411", "hd-space")
     MIN_PRUNE_SEED_SECS = 7 * 86400           # 7 days (C411 HnR min is 48h, HD-Space is 24h)
     SEED_RATIO_LIMIT = 100
     SEED_TIME_LIMIT_MIN = 525600              # 365 days
@@ -197,36 +198,41 @@ data:
 
 
     def fetch_hdspace_freeleech(p_key, hdspace_id):
-        q = urllib.parse.urlencode([("query", ""), ("indexerIds", hdspace_id), ("type", "search")])
-        req = urllib.request.Request(f"{PROWLARR_API}/search?{q}", headers={"X-Api-Key": p_key})
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            rows = json.loads(resp.read())
+        seen_titles = set()
         candidates = []
-        for r in rows:
-            flags = [f.lower() for f in (r.get("indexerFlags") or [])]
-            # STRICT freeleech only (never halfleech!)
-            if "freeleech" not in flags:
-                continue
-            title = (r.get("title") or "").strip()
-            dl_url = r.get("downloadUrl") or ""
-            size = int(r.get("size") or 0)
-            seeders = int(r.get("seeders") or 0)
-            leechers = int(r.get("leechers") or 0)
-            if not title or not dl_url:
-                continue
-            if not (MIN_SIZE_BYTES <= size <= HDSPACE_MAX_SIZE_BYTES):
-                continue
-            if seeders < 1:
-                continue
-            score = leechers + min(leechers * 5.0 / max(seeders, 1), 25.0)
-            candidates.append({
-                "title": title,
-                "url": dl_url,
-                "size": size,
-                "seeders": seeders,
-                "leechers": leechers,
-                "score": score,
-            })
+        for term in ("", "HDSpace"):
+            q = urllib.parse.urlencode([("query", term), ("indexerIds", hdspace_id), ("type", "search")])
+            req = urllib.request.Request(f"{PROWLARR_API}/search?{q}", headers={"X-Api-Key": p_key})
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                rows = json.loads(resp.read())
+            for r in rows:
+                flags = [f.lower() for f in (r.get("indexerFlags") or [])]
+                # STRICT freeleech only (never halfleech!)
+                if "freeleech" not in flags:
+                    continue
+                title = (r.get("title") or "").strip()
+                if not title or title in seen_titles:
+                    continue
+                seen_titles.add(title)
+                dl_url = r.get("downloadUrl") or ""
+                size = int(r.get("size") or 0)
+                seeders = int(r.get("seeders") or 0)
+                leechers = int(r.get("leechers") or 0)
+                if not dl_url:
+                    continue
+                if not (MIN_SIZE_BYTES <= size <= HDSPACE_MAX_SIZE_BYTES):
+                    continue
+                if seeders < 1:
+                    continue
+                score = leechers + min(leechers * 5.0 / max(seeders, 1), 25.0)
+                candidates.append({
+                    "title": title,
+                    "url": dl_url,
+                    "size": size,
+                    "seeders": seeders,
+                    "leechers": leechers,
+                    "score": score,
+                })
         candidates.sort(key=lambda c: c["score"], reverse=True)
         return candidates
 
@@ -313,6 +319,31 @@ data:
         p_key, c411_key, hdspace_id = get_prowlarr_info()
         opener, hdr = qbit_login()
         all_torrents = qbit_get(opener, hdr, "/torrents/info") or []
+
+        # Ensure EVERY private-tracker torrent (including cross-seed/manual) keeps generous share limits
+        priv_fix = [
+            t["hash"] for t in all_torrents
+            if any(d in (t.get("tracker") or "").lower() for d in PRIVATE_TRACKER_DOMAINS)
+            and (t.get("ratio_limit") != SEED_RATIO_LIMIT or t.get("seeding_time_limit") != SEED_TIME_LIMIT_MIN)
+        ]
+        if priv_fix:
+            qbit_post(opener, hdr, "/torrents/setShareLimits", {
+                "hashes": "|".join(priv_fix),
+                "ratioLimit": SEED_RATIO_LIMIT,
+                "seedingTimeLimit": SEED_TIME_LIMIT_MIN,
+            })
+            # Resume any cross-seeded private torrent that paused due to global 0 limit
+            stopped_priv = [
+                t["hash"] for t in all_torrents
+                if t["hash"] in priv_fix and t.get("state") in ("stoppedUP", "pausedUP") and t.get("progress", 0) >= 1.0
+            ]
+            if stopped_priv:
+                try:
+                    qbit_post(opener, hdr, "/torrents/start", {"hashes": "|".join(stopped_priv)})
+                except Exception:
+                    qbit_post(opener, hdr, "/torrents/resume", {"hashes": "|".join(stopped_priv)})
+            print(f"[private-guard] Updated share limits on {len(priv_fix)} private torrent(s).", flush=True)
+
         existing_norms = {norm(t.get("name")) for t in all_torrents}
 
         if c411_key:
@@ -348,7 +379,7 @@ metadata:
   name: c411-freeleech
   namespace: media-requests
 spec:
-  schedule: "*/30 * * * *"
+  schedule: "*/5 * * * *"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 1

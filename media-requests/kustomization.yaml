@@ -15,6 +15,7 @@ resources:
   - maintainerr.yaml
   - cleanuparr.yaml
   - c411-freeleech.yaml
+  - cross-seed.yaml
   - ingress.yaml
 configMapGenerator:
   - name: prowlarr-reconcile
