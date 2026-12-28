@@ -49,7 +49,8 @@ data:
     q_pass = urllib.parse.quote(qcfg["password"], safe="")
     qbit_client = f"qbittorrent:http://{q_user}:{q_pass}@{QBIT_HOST}"
 
-    os.makedirs("/requests/downloads/torrents/complete/cross-seed", exist_ok=True)
+    for sub in ("cross-seed", "c411-freeleech", "hdspace-freeleech"):
+        os.makedirs(f"/requests/downloads/torrents/complete/{sub}", exist_ok=True)
 
     cfg = {
         "delay": 30,
