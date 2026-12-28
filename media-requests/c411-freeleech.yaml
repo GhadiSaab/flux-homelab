@@ -5,7 +5,7 @@ metadata:
   namespace: media-requests
 data:
   c411-freeleech.py: |
-    """Auto-grab C411 freeleech torrents into an isolated qBittorrent category to farm upload & Zen credits."""
+    """Auto-grab C411 and HD-Space freeleech torrents into isolated qBittorrent categories to farm upload & bonus credits."""
 
     import http.cookiejar
     import json
@@ -23,21 +23,27 @@ data:
     QBIT_HOST = "qbittorrent.media-requests.svc.cluster.local:8080"
     CATEGORY = "c411-freeleech"
     SAVE_PATH = "/requests/downloads/torrents/complete/c411-freeleech"
+    HDSPACE_CATEGORY = "hdspace-freeleech"
+    HDSPACE_SAVE_PATH = "/requests/downloads/torrents/complete/hdspace-freeleech"
 
     MIN_SIZE_BYTES = 500 * 1024 * 1024        # 500 MiB (movies/TV/packs, skip tiny epubs)
-    MAX_SIZE_BYTES = 12 * 1024 * 1024 * 1024  # 12 GiB
-    MAX_TOTAL_BYTES = 150 * 1024 * 1024 * 1024  # 150 GiB total disk budget
+    MAX_SIZE_BYTES = 12 * 1024 * 1024 * 1024  # 12 GiB (C411)
+    MAX_TOTAL_BYTES = 150 * 1024 * 1024 * 1024  # 150 GiB total disk budget (C411)
     MAX_TORRENTS = 25
     MAX_ADDS_PER_RUN = 3
     MIN_SEEDERS = 1
     MIN_LEECHERS = 3
+    HDSPACE_MAX_SIZE_BYTES = 45 * 1024 * 1024 * 1024   # 45 GiB (HD-Space 4K/Remux freeleech)
+    HDSPACE_MAX_TOTAL_BYTES = 150 * 1024 * 1024 * 1024  # 150 GiB total disk budget (HD-Space)
+    HDSPACE_MAX_TORRENTS = 10
+    HDSPACE_MAX_ADDS_PER_RUN = 3
     REQUEST_DELAY_SECS = 4
-    MIN_PRUNE_SEED_SECS = 7 * 86400           # 7 days (C411 HnR min is 48h)
+    MIN_PRUNE_SEED_SECS = 7 * 86400           # 7 days (C411 HnR min is 48h, HD-Space is 24h)
     SEED_RATIO_LIMIT = 100
     SEED_TIME_LIMIT_MIN = 525600              # 365 days
 
 
-    def get_c411_api_key():
+    def get_prowlarr_info():
         p_key = ET.parse("/prowlarr/config.xml").findtext("ApiKey")
         if not p_key:
             raise RuntimeError("Prowlarr API key not found")
@@ -47,12 +53,17 @@ data:
         )
         with urllib.request.urlopen(req, timeout=30) as resp:
             indexers = json.loads(resp.read())
+        c411_key = None
+        hdspace_id = None
         for idx in indexers:
-            if (idx.get("definitionName") or "").lower() == "c411":
+            defn = (idx.get("definitionName") or "").lower()
+            if defn == "c411":
                 for field in idx.get("fields", []):
                     if field.get("name") == "apikey" and field.get("value"):
-                        return str(field["value"]).strip()
-        raise RuntimeError("C411 indexer or API key not found in Prowlarr")
+                        c411_key = str(field["value"]).strip()
+            elif defn == "hdspace" and idx.get("enable"):
+                hdspace_id = idx.get("id")
+        return p_key, c411_key, hdspace_id
 
 
     def qbit_login():
@@ -95,7 +106,7 @@ data:
             return resp.read().decode("utf-8", "replace")
 
 
-    def qbit_add_torrent(opener, hdr, filename, torrent_bytes):
+    def qbit_add_torrent(opener, hdr, filename, torrent_bytes, category=CATEGORY, save_path=SAVE_PATH):
         boundary = f"----c411fl{uuid.uuid4().hex}"
         parts = []
 
@@ -106,9 +117,9 @@ data:
                 f"{val}\r\n".encode("utf-8")
             )
 
-        add_field("category", CATEGORY)
-        add_field("savepath", SAVE_PATH)
-        add_field("tags", CATEGORY)
+        add_field("category", category)
+        add_field("savepath", save_path)
+        add_field("tags", category)
         add_field("ratioLimit", str(SEED_RATIO_LIMIT))
         add_field("seedingTimeLimit", str(SEED_TIME_LIMIT_MIN))
         parts.append(
@@ -185,19 +196,49 @@ data:
         return candidates
 
 
-    def main():
-        c411_key = get_c411_api_key()
-        opener, hdr = qbit_login()
+    def fetch_hdspace_freeleech(p_key, hdspace_id):
+        q = urllib.parse.urlencode([("query", ""), ("indexerIds", hdspace_id), ("type", "search")])
+        req = urllib.request.Request(f"{PROWLARR_API}/search?{q}", headers={"X-Api-Key": p_key})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            rows = json.loads(resp.read())
+        candidates = []
+        for r in rows:
+            flags = [f.lower() for f in (r.get("indexerFlags") or [])]
+            # STRICT freeleech only (never halfleech!)
+            if "freeleech" not in flags:
+                continue
+            title = (r.get("title") or "").strip()
+            dl_url = r.get("downloadUrl") or ""
+            size = int(r.get("size") or 0)
+            seeders = int(r.get("seeders") or 0)
+            leechers = int(r.get("leechers") or 0)
+            if not title or not dl_url:
+                continue
+            if not (MIN_SIZE_BYTES <= size <= HDSPACE_MAX_SIZE_BYTES):
+                continue
+            if seeders < 1:
+                continue
+            score = leechers + min(leechers * 5.0 / max(seeders, 1), 25.0)
+            candidates.append({
+                "title": title,
+                "url": dl_url,
+                "size": size,
+                "seeders": seeders,
+                "leechers": leechers,
+                "score": score,
+            })
+        candidates.sort(key=lambda c: c["score"], reverse=True)
+        return candidates
 
-        # Ensure isolated category exists
+
+    def process_tracker(opener, hdr, all_torrents, existing_norms, category, save_path, candidates, max_torrents, max_bytes, max_adds, extra_headers=None):
         cats = qbit_get(opener, hdr, "/torrents/categories") or {}
-        if CATEGORY not in cats:
-            qbit_post(opener, hdr, "/torrents/createCategory", {"category": CATEGORY, "savePath": SAVE_PATH})
+        if category not in cats:
+            qbit_post(opener, hdr, "/torrents/createCategory", {"category": category, "savePath": save_path})
 
-        all_torrents = qbit_get(opener, hdr, "/torrents/info") or []
-        fl_torrents = [t for t in all_torrents if t.get("category") == CATEGORY]
+        fl_torrents = [t for t in all_torrents if t.get("category") == category]
 
-        # Guarantee all c411-freeleech torrents keep generous share limits
+        # Guarantee all freeleech torrents keep generous share limits
         fix_hashes = [
             t["hash"] for t in fl_torrents
             if t.get("ratio_limit") != SEED_RATIO_LIMIT or t.get("seeding_time_limit") != SEED_TIME_LIMIT_MIN
@@ -212,63 +253,90 @@ data:
         cur_count = len(fl_torrents)
         cur_bytes = sum(t.get("size", 0) for t in fl_torrents)
 
-        # Safe pruning: ONLY remove c411-freeleech torrents older than 7 days when over cap
-        if cur_count >= MAX_TORRENTS or cur_bytes >= MAX_TOTAL_BYTES:
+        # Safe pruning: ONLY remove torrents older than 7 days when over cap
+        if cur_count >= max_torrents or cur_bytes >= max_bytes:
             prunable = [
                 t for t in fl_torrents
                 if t.get("seeding_time", 0) >= MIN_PRUNE_SEED_SECS and t.get("upspeed", 0) == 0
             ]
             prunable.sort(key=lambda t: (t.get("uploaded", 0), -t.get("seeding_time", 0)))
             for t in prunable:
-                if cur_count < MAX_TORRENTS and cur_bytes < MAX_TOTAL_BYTES:
+                if cur_count < max_torrents and cur_bytes < max_bytes:
                     break
                 qbit_post(opener, hdr, "/torrents/delete", {"hashes": t["hash"], "deleteFiles": "true"})
                 cur_count -= 1
                 cur_bytes -= t.get("size", 0)
-                print(f"Pruned old freeleech (>7d): {t['name']}", flush=True)
+                print(f"[{category}] Pruned old (>7d): {t['name']}", flush=True)
 
-        existing_norms = {norm(t.get("name")) for t in all_torrents}
-        candidates = fetch_freeleech_candidates(c411_key)
         print(
-            f"State: {cur_count}/{MAX_TORRENTS} torrents, {cur_bytes/(1024**3):.1f}/{MAX_TOTAL_BYTES/(1024**3):.0f} GiB | "
-            f"eligible freeleech candidates: {len(candidates)}",
+            f"[{category}] State: {cur_count}/{max_torrents} torrents, {cur_bytes/(1024**3):.1f}/{max_bytes/(1024**3):.0f} GiB | "
+            f"eligible FL candidates: {len(candidates)}",
             flush=True,
         )
 
         added = 0
+        dl_headers = {"User-Agent": "Prowlarr/1.0", **(extra_headers or {})}
         for c in candidates:
-            if added >= MAX_ADDS_PER_RUN:
+            if added >= max_adds or cur_count >= max_torrents:
                 break
-            if cur_count >= MAX_TORRENTS:
-                break
-            if cur_bytes + c["size"] > MAX_TOTAL_BYTES:
+            if cur_bytes + c["size"] > max_bytes:
                 continue
             cn = norm(c["title"])
             if any(cn[:24] in en or en[:24] in cn for en in existing_norms if len(en) >= 16):
                 continue
             try:
                 time.sleep(REQUEST_DELAY_SECS)
-                req = urllib.request.Request(c["url"], headers={"User-Agent": "Prowlarr/1.0"})
+                req = urllib.request.Request(c["url"], headers=dl_headers)
                 with urllib.request.urlopen(req, timeout=30) as resp:
                     t_bytes = resp.read()
                 if not t_bytes.startswith(b"d"):
                     continue
-                if qbit_add_torrent(opener, hdr, f"{cn[:40]}.torrent", t_bytes):
+                if qbit_add_torrent(opener, hdr, f"{cn[:40]}.torrent", t_bytes, category=category, save_path=save_path):
                     added += 1
                     cur_count += 1
                     cur_bytes += c["size"]
                     existing_norms.add(cn)
                     print(
-                        f"Added FL: {c['title']} ({c['size']/(1024**3):.2f} GiB, S:{c['seeders']} L:{c['leechers']})",
+                        f"[{category}] Added FL: {c['title']} ({c['size']/(1024**3):.2f} GiB, S:{c['seeders']} L:{c['leechers']})",
                         flush=True,
                     )
             except urllib.error.HTTPError as e:
-                print(f"Skip {c['title']}: HTTP {e.code}", flush=True)
+                print(f"[{category}] Skip {c['title']}: HTTP {e.code}", flush=True)
                 if e.code == 429:
-                    print("Rate limited (HTTP 429); stopping cleanly until next run.", flush=True)
+                    print(f"[{category}] Rate limited (HTTP 429); stopping cleanly until next run.", flush=True)
                     break
 
-        print(f"Done: added {added} freeleech torrent(s).", flush=True)
+        print(f"[{category}] Done: added {added} freeleech torrent(s).", flush=True)
+
+
+    def main():
+        p_key, c411_key, hdspace_id = get_prowlarr_info()
+        opener, hdr = qbit_login()
+        all_torrents = qbit_get(opener, hdr, "/torrents/info") or []
+        existing_norms = {norm(t.get("name")) for t in all_torrents}
+
+        if c411_key:
+            try:
+                c411_cands = fetch_freeleech_candidates(c411_key)
+                process_tracker(
+                    opener, hdr, all_torrents, existing_norms,
+                    CATEGORY, SAVE_PATH, c411_cands,
+                    MAX_TORRENTS, MAX_TOTAL_BYTES, MAX_ADDS_PER_RUN,
+                )
+            except Exception as exc:
+                print(f"[{CATEGORY}] Error: {exc}", flush=True)
+
+        if hdspace_id:
+            try:
+                hd_cands = fetch_hdspace_freeleech(p_key, hdspace_id)
+                process_tracker(
+                    opener, hdr, all_torrents, existing_norms,
+                    HDSPACE_CATEGORY, HDSPACE_SAVE_PATH, hd_cands,
+                    HDSPACE_MAX_TORRENTS, HDSPACE_MAX_TOTAL_BYTES, HDSPACE_MAX_ADDS_PER_RUN,
+                    extra_headers={"X-Api-Key": p_key},
+                )
+            except Exception as exc:
+                print(f"[{HDSPACE_CATEGORY}] Error: {exc}", flush=True)
 
 
     if __name__ == "__main__":
