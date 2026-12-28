@@ -26,20 +26,20 @@ data:
     HDSPACE_CATEGORY = "hdspace-freeleech"
     HDSPACE_SAVE_PATH = "/requests/downloads/torrents/complete/hdspace-freeleech"
 
-    MIN_SIZE_BYTES = 500 * 1024 * 1024        # 500 MiB (movies/TV/packs, skip tiny epubs)
-    MAX_SIZE_BYTES = 12 * 1024 * 1024 * 1024  # 12 GiB (C411)
-    MAX_TOTAL_BYTES = 150 * 1024 * 1024 * 1024  # 150 GiB total disk budget (C411)
-    MAX_TORRENTS = 25
-    MAX_ADDS_PER_RUN = 3
+    MIN_SIZE_BYTES = 200 * 1024 * 1024        # 200 MiB (more seeding count per GB written)
+    MAX_SIZE_BYTES = 8 * 1024 * 1024 * 1024   # 8 GiB (C411 - gentle on disk)
+    MAX_TOTAL_BYTES = 250 * 1024 * 1024 * 1024  # 250 GiB total disk budget (C411)
+    MAX_TORRENTS = 50
+    MAX_ADDS_PER_RUN = 2
     MIN_SEEDERS = 1
-    MIN_LEECHERS = 3
+    MIN_LEECHERS = 1
     HDSPACE_MAX_SIZE_BYTES = 50 * 1024 * 1024 * 1024    # 50 GiB (HD-Space 4K/Remux freeleech)
-    HDSPACE_MAX_TOTAL_BYTES = 250 * 1024 * 1024 * 1024  # 250 GiB total disk budget (HD-Space)
+    HDSPACE_MAX_TOTAL_BYTES = 300 * 1024 * 1024 * 1024  # 300 GiB total disk budget (HD-Space)
     HDSPACE_MAX_TORRENTS = 10
-    HDSPACE_MAX_ADDS_PER_RUN = 3
+    HDSPACE_MAX_ADDS_PER_RUN = 2
     REQUEST_DELAY_SECS = 5
     PRIVATE_TRACKER_DOMAINS = ("c411", "hd-space")
-    MIN_PRUNE_SEED_SECS = 7 * 86400           # 7 days (C411 HnR min is 48h, HD-Space is 24h)
+    MIN_PRUNE_SEED_SECS = 30 * 86400          # 30 days (minimal disk churn + higher seed age bonus)
     SEED_RATIO_LIMIT = 100
     SEED_TIME_LIMIT_MIN = 525600              # 365 days
 
@@ -183,8 +183,9 @@ data:
                 continue
             if seeders < MIN_SEEDERS or leechers < MIN_LEECHERS:
                 continue
-            # Prioritize high-leecher swarms first, boosted when seeder count is low
-            score = leechers + min(leechers * 5.0 / max(seeders, 1), 25.0)
+            # Favor low-seeder freeleech (higher bonus rarity + upload opportunity) & active leechers
+            rarity_bonus = 30.0 / max(seeders, 1)
+            score = leechers + rarity_bonus
             candidates.append({
                 "title": title,
                 "url": dl_url,
