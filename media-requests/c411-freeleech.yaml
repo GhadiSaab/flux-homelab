@@ -26,13 +26,23 @@ data:
     HDSPACE_CATEGORY = "hdspace-freeleech"
     HDSPACE_SAVE_PATH = "/requests/downloads/torrents/complete/hdspace-freeleech"
 
-    MIN_SIZE_BYTES = 200 * 1024 * 1024        # 200 MiB (more seeding count per GB written)
-    MAX_SIZE_BYTES = 8 * 1024 * 1024 * 1024   # 8 GiB (C411 - gentle on disk)
-    MAX_TOTAL_BYTES = 250 * 1024 * 1024 * 1024  # 250 GiB total disk budget (C411)
-    MAX_TORRENTS = 50
+    MIN_SIZE_BYTES = 1024 * 1024 * 1024       # 1 GiB (C411 ZEN sweet spot: 1-5 GiB)
+    MAX_SIZE_BYTES = 5 * 1024 * 1024 * 1024   # 5 GiB (C411 rare-seed sweet spot, gentle on disk)
+    MAX_TOTAL_BYTES = 320 * 1024 * 1024 * 1024  # 320 GiB total disk budget (C411: ~50 existing + ~20 rare)
+    MAX_TORRENTS = 70
     MAX_ADDS_PER_RUN = 2
     MIN_SEEDERS = 1
-    MIN_LEECHERS = 1
+    MAX_RARE_SEEDERS = 10                     # Target rare/low-seeder torrents for C411 green SEED class
+    MIN_LEECHERS = 0
+    C411_RARE_QUERIES = (
+        ("2000", "2004"), ("2000", "2005"), ("2000", "2006"), ("2000", "2007"),
+        ("2000", "2008"), ("2000", "2009"), ("2000", "2010"), ("2000", "2011"),
+        ("5000", "S01"), ("5000", "S02"), ("5000", "S03"),
+    )
+    ADULT_BLOCK_KEYWORDS = (
+        "xxx", "porn", "kink", "brazzers", "dorcel", "vixen", "blacked",
+        "tushy", "naughty", "fetish", "private.specials", "hentai", "playboy",
+    )
     HDSPACE_MAX_SIZE_BYTES = 50 * 1024 * 1024 * 1024    # 50 GiB (HD-Space 4K/Remux freeleech)
     HDSPACE_MAX_TOTAL_BYTES = 300 * 1024 * 1024 * 1024  # 300 GiB total disk budget (HD-Space)
     HDSPACE_MAX_TORRENTS = 10
@@ -147,53 +157,68 @@ data:
 
 
     def fetch_freeleech_candidates(c411_key):
-        url = f"https://c411.org/api/torznab?apikey={urllib.parse.quote(c411_key)}&t=search&limit=100"
-        req = urllib.request.Request(url, headers={"User-Agent": "Prowlarr/1.0"})
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            xml_data = resp.read()
-        root = ET.fromstring(xml_data)
+        # Rotate through older catalog movie/TV queries to find genuinely rare (1-10 seeder, 1-5 GiB) Freeleech torrents
+        slot = int(time.time() // 300) % len(C411_RARE_QUERIES)
+        q_cat, q_term = C411_RARE_QUERIES[slot]
+        urls = [
+            f"https://c411.org/api/torznab?apikey={urllib.parse.quote(c411_key)}&t=search&cat={q_cat}&q={urllib.parse.quote(q_term)}&limit=100",
+            f"https://c411.org/api/torznab?apikey={urllib.parse.quote(c411_key)}&t=search&cat=2000,5000&limit=100",
+        ]
         ns = "{http://torznab.com/schemas/2015/feed}attr"
+        seen = set()
         candidates = []
-        for item in root.findall(".//item"):
-            attrs = {}
-            cats = []
-            for attr in item.findall(ns):
-                name = attr.attrib.get("name")
-                val = attr.attrib.get("value")
-                if name == "category":
-                    cats.append(val)
-                elif name:
-                    attrs[name] = val
-            # STRICT freeleech check: only grab when C411 explicitly reports downloadvolumefactor == 0
-            if attrs.get("downloadvolumefactor") != "0":
-                continue
-            # Skip XXX categories (6000-6999)
-            if any(c and c.startswith("6") for c in cats):
-                continue
-            title = (item.findtext("title") or "").strip()
-            enclosure = item.find("enclosure")
-            dl_url = enclosure.attrib.get("url") if enclosure is not None else ""
-            size = int(item.findtext("size") or (enclosure.attrib.get("length") if enclosure is not None else 0) or 0)
-            seeders = int(attrs.get("seeders") or 0)
-            peers = int(attrs.get("peers") or 0)
-            leechers = max(peers - seeders, 0)
-            if not title or not dl_url:
-                continue
-            if not (MIN_SIZE_BYTES <= size <= MAX_SIZE_BYTES):
-                continue
-            if seeders < MIN_SEEDERS or leechers < MIN_LEECHERS:
-                continue
-            # Favor low-seeder freeleech (higher bonus rarity + upload opportunity) & active leechers
-            rarity_bonus = 30.0 / max(seeders, 1)
-            score = leechers + rarity_bonus
-            candidates.append({
-                "title": title,
-                "url": dl_url,
-                "size": size,
-                "seeders": seeders,
-                "leechers": leechers,
-                "score": score,
-            })
+        for idx_u, url in enumerate(urls):
+            if idx_u > 0:
+                time.sleep(2)
+            req = urllib.request.Request(url, headers={"User-Agent": "Prowlarr/1.0"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                xml_data = resp.read()
+            root = ET.fromstring(xml_data)
+            for item in root.findall(".//item"):
+                attrs = {}
+                cats = []
+                for attr in item.findall(ns):
+                    name = attr.attrib.get("name")
+                    val = attr.attrib.get("value")
+                    if name == "category":
+                        cats.append(val)
+                    elif name:
+                        attrs[name] = val
+                # STRICT freeleech check: only grab when C411 explicitly reports downloadvolumefactor == 0
+                if attrs.get("downloadvolumefactor") != "0":
+                    continue
+                # Movies (2xxx) and TV (5xxx) only; block XXX
+                if any(c and c.startswith("6") for c in cats):
+                    continue
+                if cats and not any(c.startswith(("2", "5")) for c in cats):
+                    continue
+                title = (item.findtext("title") or "").strip()
+                t_low = title.lower()
+                if not title or title in seen or any(k in t_low for k in ADULT_BLOCK_KEYWORDS):
+                    continue
+                seen.add(title)
+                enclosure = item.find("enclosure")
+                dl_url = enclosure.attrib.get("url") if enclosure is not None else ""
+                size = int(item.findtext("size") or (enclosure.attrib.get("length") if enclosure is not None else 0) or 0)
+                seeders = int(attrs.get("seeders") or 0)
+                peers = int(attrs.get("peers") or 0)
+                leechers = max(peers - seeders, 0)
+                if not dl_url:
+                    continue
+                if not (MIN_SIZE_BYTES <= size <= MAX_SIZE_BYTES):
+                    continue
+                if not (MIN_SEEDERS <= seeders <= MAX_RARE_SEEDERS):
+                    continue
+                # Strongly prefer rarest torrents (fewest seeders) in the 1-5 GiB ZEN sweet spot
+                score = (100.0 / max(seeders, 1)) + leechers
+                candidates.append({
+                    "title": title,
+                    "url": dl_url,
+                    "size": size,
+                    "seeders": seeders,
+                    "leechers": leechers,
+                    "score": score,
+                })
         candidates.sort(key=lambda c: c["score"], reverse=True)
         return candidates
 
