@@ -5,6 +5,7 @@ Configured on the Freebox router (192.168.1.254).
 | External port | Internal IP   | Internal port | Protocol | Service                   |
 |--------------|---------------|---------------|----------|---------------------------|
 | 80           | 192.168.1.89  | 31768         | TCP      | Traefik HTTP (web)        |
+| 41413        | 192.168.1.89  | 41413         | TCP/UDP  | qBittorrent Private (C411/HD-Space) |
 
 ## Notes
 

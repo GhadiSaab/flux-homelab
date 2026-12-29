@@ -54,7 +54,7 @@ spec:
               Session\MaxActiveTorrents=250
               Session\MaxActiveUploads=200
               Session\PeXEnabled=false
-              Session\Port=51413
+              Session\Port=41413
               Session\QueueingSystemEnabled=true
               Session\TempPath=/requests/downloads/torrents/incomplete
               Session\TempPathEnabled=true
@@ -89,19 +89,19 @@ spec:
             - {name: PUID, value: "1000"}
             - {name: PGID, value: "1000"}
             - {name: WEBUI_PORT, value: "8080"}
-            - {name: TORRENTING_PORT, value: "51413"}
+            - {name: TORRENTING_PORT, value: "41413"}
             - {name: MALLOC_ARENA_MAX, value: "2"}
           ports:
             - name: http
               containerPort: 8080
               protocol: TCP
             - name: bt-tcp
-              containerPort: 51413
-              hostPort: 51413
+              containerPort: 41413
+              hostPort: 41413
               protocol: TCP
             - name: bt-udp
-              containerPort: 51413
-              hostPort: 51413
+              containerPort: 41413
+              hostPort: 41413
               protocol: UDP
           readinessProbe:
             tcpSocket:
