@@ -19,8 +19,8 @@ data:
     import xml.etree.ElementTree as ET
 
     PROWLARR_API = "http://prowlarr.media-requests.svc.cluster.local:9696/api/v1"
-    QBIT_API = "http://qbittorrent.media-requests.svc.cluster.local:8080/api/v2"
-    QBIT_HOST = "qbittorrent.media-requests.svc.cluster.local:8080"
+    QBIT_API = "http://qbittorrent-private.media-requests.svc.cluster.local:8080/api/v2"
+    QBIT_HOST = "qbittorrent-private.media-requests.svc.cluster.local:8080"
     CATEGORY = "c411-freeleech"
     SAVE_PATH = "/requests/downloads/torrents/complete/c411-freeleech"
     HDSPACE_CATEGORY = "hdspace-freeleech"

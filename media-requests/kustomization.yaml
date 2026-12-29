@@ -12,6 +12,7 @@ resources:
   - prowlarr-reconcile.yaml
   - cyberghost-sealedsecret.yaml
   - qbittorrent.yaml
+  - qbittorrent-private.yaml
   - maintainerr.yaml
   - cleanuparr.yaml
   - c411-freeleech.yaml

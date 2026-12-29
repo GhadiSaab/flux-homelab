@@ -15,7 +15,7 @@ data:
     import xml.etree.ElementTree as ET
 
     PROWLARR_API = "http://prowlarr.media-requests.svc.cluster.local:9696"
-    QBIT_HOST = "qbittorrent.media-requests.svc.cluster.local:8080"
+    QBIT_HOST = "qbittorrent-private.media-requests.svc.cluster.local:8080"
     PRIVATE_DEFS = ("c411", "hdspace")
 
     p_key = ET.parse("/prowlarr/config.xml").findtext("ApiKey")
