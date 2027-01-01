@@ -47,6 +47,10 @@ spec:
           externalDomain: https://immich.gsaab.dev
         machineLearning:
           enabled: true
+          clip:
+            # Multilingual (French and English). After a change, run Smart
+            # Search on all assets: search is empty until it finishes.
+            modelName: ViT-B-32-SigLIP2-256__webli
         notifications:
           apprise:
             enabled: true
