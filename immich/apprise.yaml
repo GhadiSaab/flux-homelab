@@ -1,0 +1,87 @@
+# Relays Immich's album notifications to Discord, Telegram, ntfy... Stateless:
+# each user's destination URLs are kept in Immich. Only Immich may reach it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apprise
+  namespace: immich
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: apprise
+  template:
+    metadata:
+      labels:
+        app: apprise
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: apprise
+          image: docker.io/caronc/apprise:2.5.0@sha256:de8e106786d77012dd8369b4647a4863ce6a0c28ebba2d8663425f7004898e33
+          env:
+            - {name: APPRISE_STATEFUL_MODE, value: disabled}
+            - {name: APPRISE_WORKER_COUNT, value: "1"}
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet: {path: /status, port: 8000}
+            periodSeconds: 15
+            timeoutSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            - {name: config, mountPath: /config}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: apprise
+  namespace: immich
+spec:
+  selector:
+    app: apprise
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apprise
+  namespace: immich
+spec:
+  podSelector:
+    matchLabels:
+      app: apprise
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: immich
+              app.kubernetes.io/name: server
+      ports:
+        - port: 8000

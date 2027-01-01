@@ -1,0 +1,19 @@
+# Direct LAN access to Immich on 192.168.1.89:2283, for the app's local network
+# URL: large uploads skip the Cloudflare tunnel and its request size limit.
+apiVersion: v1
+kind: Service
+metadata:
+  name: immich-lan
+  namespace: immich
+spec:
+  type: ClusterIP
+  externalIPs:
+    - 192.168.1.89
+  externalTrafficPolicy: Local
+  selector:
+    app.kubernetes.io/instance: immich
+    app.kubernetes.io/name: server
+  ports:
+    - port: 2283
+      targetPort: 2283
+      protocol: TCP

@@ -44,6 +44,10 @@ spec:
           externalDomain: https://immich.gsaab.dev
         machineLearning:
           enabled: true
+        notifications:
+          apprise:
+            enabled: true
+            url: http://apprise:8000
         storageTemplate:
           enabled: true
           hashVerificationEnabled: true
@@ -103,6 +107,8 @@ spec:
                   cpu: 50m
                   memory: 256Mi
                 limits:
+                  # Shared with Jellyfin and Tunarr (jellyfin/intel-gpu-plugin.yaml).
+                  gpu.intel.com/i915: 1
                   memory: 4Gi
       enabled: true
       ingress:

@@ -8,6 +8,8 @@ resources:
   - database-podmonitor.yaml
   - ocirepo.yaml
   - helmrelease.yaml
+  - lan-service.yaml
+  - apprise.yaml
   - shared-album-sealedsecret.yaml
   - shared-album-cronjob.yaml
 configMapGenerator:
