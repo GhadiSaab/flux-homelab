@@ -40,6 +40,9 @@ spec:
               REDIS_HOSTNAME: '{{ printf "%s-valkey" .Release.Name }}'
     immich:
       configuration:
+        ffmpeg:
+          # VA-API beat Quick Sync on this HD 530 (Skylake).
+          accel: vaapi
         server:
           externalDomain: https://immich.gsaab.dev
         machineLearning:
@@ -80,7 +83,7 @@ spec:
                   cpu: 50m
                   memory: 256Mi
                 limits:
-                  memory: 3Gi
+                  memory: 4Gi
       persistence:
         cache:
           enabled: true
